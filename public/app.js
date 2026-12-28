@@ -1307,7 +1307,7 @@ function renderCats() {
   const foodCard = `<div class="card">
     <div class="section-head"><h2>🍽️ Food</h2><button class="btn primary" data-action="addFood">＋ Add food</button></div>
     ${foods.length ? `<ul class="list">${clipList('food', foods).map((f, i) => {
-      const from = foodDate(f), newer = foods[i - 1], older = foods[i + 1];
+      const from = foodDate(f), newer = foods[i - 1];
       const until = newer ? foodDate(newer) : null;
       const span = from > today() ? `Starts ${fmtDate(from)}`
         : f === nowFood ? (from === today() ? 'Started today' : `Since ${fmtDate(from)} · ${plural(daysBetween(from, today()), 'day')}`)
@@ -1317,7 +1317,6 @@ function renderCats() {
         <div class="grow"><div class="title">${esc(f.food || 'Food')}${f.amount ? ` <span class="muted">· ${esc(f.amount)}</span>` : ''}
           ${f === nowFood ? '<span class="badge ok">Now</span>' : from > today() ? '<span class="badge">Planned</span>' : ''}</div>
         <div class="meta">${span}</div>
-        ${older && (older.food || '') !== (f.food || '') ? `<div class="meta">Changed from ${esc(older.food || 'food')}</div>` : ''}
         ${f.notes ? `<div class="meta">${esc(f.notes)}</div>` : ''}
         ${!f.date && f.time ? `<div class="meta">From the old feeding schedule (${esc(f.time)}). Tap to set its date.</div>` : ''}
         </div></li>`;
