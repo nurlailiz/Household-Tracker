@@ -511,8 +511,8 @@ function navHtml() {
 
 function setNav(open) {
   S.navOpen = open;
-  $('.fan')?.classList.toggle('open', open);
-  $('.fan')?.toggleAttribute('inert', !open);
+  $('#fan')?.classList.toggle('open', open);
+  $('#fan')?.toggleAttribute('inert', !open);
   $('.scrim')?.classList.toggle('open', open);
   const btn = $('.nav-fab');
   if (btn) {
@@ -1424,7 +1424,7 @@ function weightOverTime(cats) {
     ${ticks.map((v) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${P.l - 6}" y="${y(v) + 3.5}" text-anchor="end">${kgLabel(v)}</text>`).join('')}
     ${[0, 0.45, 0.9].map((f, i) => `<text x="${x(addDays(start, Math.round(total * f)))}" y="${H - 6}" text-anchor="${i ? 'middle' : 'start'}">${fmtShort(addDays(start, Math.round(total * f)))}</text>`).join('')}
     <line class="today" x1="${x(t)}" x2="${x(t)}" y1="${P.t}" y2="${H - P.b}"/><text x="${x(t)}" y="${P.t - 8}" text-anchor="middle">today</text>
-    ${series.map((s, i) => fans[i] ? `<polygon class="fan" style="fill:${s.color}" points="${x(fans[i].L.date)},${y(fans[i].L.kg)} ${x(end)},${y(fans[i].hi)} ${x(end)},${y(fans[i].lo)}"/>`
+    ${series.map((s, i) => fans[i] ? `<polygon class="w-fan" style="fill:${s.color}" points="${x(fans[i].L.date)},${y(fans[i].L.kg)} ${x(end)},${y(fans[i].hi)} ${x(end)},${y(fans[i].lo)}"/>`
       : `<line class="guide" style="stroke:${s.color}" x1="${x(s.pts[s.pts.length - 1].date)}" x2="${x(end)}" y1="${y(s.pts[s.pts.length - 1].kg)}" y2="${y(s.pts[s.pts.length - 1].kg)}"/>`).join('')}
     ${series.map((s) => `${s.pts.length > 1 ? `<path class="wline" style="stroke:${s.color}" d="${s.pts.map((w, i) => `${i ? 'L' : 'M'}${x(w.date).toFixed(1)},${y(w.kg).toFixed(1)}`).join('')}"/>` : ''}
       ${s.pts.map((w) => `<circle cx="${x(w.date).toFixed(1)}" cy="${y(w.kg).toFixed(1)}" r="3.6" style="fill:${s.color}"><title>${esc(s.cat.name)} · ${fmtDate(w.date)}: ${fmtKg(w.kg)}</title></circle>`).join('')}`).join('')}
