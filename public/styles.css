@@ -720,7 +720,7 @@ body.nav-open { overflow: hidden; }
 }
 .pet-row::-webkit-scrollbar { display: none; }
 .pet-card {
-  --pet: #888; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0;
   padding: 14px 8px 14px; border: 0; border-radius: 22px; cursor: pointer; font: inherit; color: #fff;
   background: color-mix(in srgb, var(--pet) 72%, #fff);
   box-shadow: 0 3px 10px rgba(0, 0, 0, .08); transition: transform .15s ease, box-shadow .15s ease;
@@ -733,22 +733,26 @@ body.nav-open { overflow: hidden; }
   text-shadow: 0 1px 3px rgba(0, 0, 0, .28);
 }
 .pet-pic {
-  position: relative; width: min(88px, 100%); aspect-ratio: 1; border-radius: 50%;
+  position: relative; width: min(88px, 100%); aspect-ratio: 1; flex-shrink: 0; border-radius: 50%;
   background: rgba(255, 255, 255, .9); display: grid; place-items: center; overflow: hidden;
 }
-.pet-pic img { width: 100%; height: 100%; object-fit: cover; }
+/* The photo is positioned, not in the flow, so the circle stays round in Safari whatever the photo's shape. */
+.pet-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pet-pic:not(.cut) img { border-radius: 50%; }
 /* A cut-out sits in the circle and pops out over its top edge, like a sticker. */
 .pet-pic.cut { overflow: visible; }
 .pet-pic.cut img {
-  position: absolute; left: 0; bottom: 4%; width: 100%; height: 122%;
+  inset: auto auto 4% 0; width: 100%; height: 122%;
   object-fit: contain; object-position: center bottom; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .18));
 }
 .pet-initial { font-size: 2.2rem; font-weight: 800; color: var(--pet); }
 @media (prefers-color-scheme: dark) { .pet-card { background: color-mix(in srgb, var(--pet) 78%, #fff); } }
 @media (max-width: 360px) { .pet-row { gap: 8px; grid-auto-columns: minmax(82px, 1fr); } .pet-card { padding: 12px 6px; gap: 10px; } .pet-name { font-size: .95rem; } }
 /* Cut-out photos show the whole cat in round photos, instead of being cropped. */
-img.avatar.cut { object-fit: contain; padding: 6%; box-sizing: border-box; }
+img.avatar.cut { object-fit: contain; padding: 2px; box-sizing: border-box; }
+img.avatar.lg.cut { padding: 6px; }
+/* A cut-out with a straight bottom fills the circle, showing the face, like a normal profile picture. */
+img.avatar.cut.flat { object-fit: cover; object-position: center 12%; padding: 0; }
 
 /* ---------- A cat's page: big photo on top, info sheet scrolls up over it ---------- */
 .pet-page { margin: -16px -16px 0; }
@@ -762,7 +766,7 @@ img.avatar.cut { object-fit: contain; padding: 6%; box-sizing: border-box; }
 }
 .pet-float.edit { left: auto; right: 14px; font-size: .92rem; }
 .pet-hero {
-  --pet: #888; --p: 0;
+  --p: 0;
   position: sticky; top: var(--topbar-h, 64px); z-index: 0;
   height: clamp(250px, 48vh, 400px); overflow: hidden;
   background: color-mix(in srgb, var(--pet) 38%, #fff);
@@ -828,5 +832,8 @@ html[data-vt="close"]::view-transition-old(pet-sheet) { animation: pet-down .3s 
 /* A cut-out with a straight bottom rises from the card's bottom edge, and runs under the sheet on its page. */
 .pet-card { position: relative; overflow: hidden; }
 .pet-pic.cut.flat { position: static; }
-.pet-pic.cut.flat img { left: 0; bottom: 0; width: 100%; height: calc(100% - 50px); padding: 0 5%; box-sizing: border-box; }
+.pet-pic.cut.flat img { inset: auto auto 0 0; width: 100%; height: calc(100% - 50px); padding: 0 5%; box-sizing: border-box; }
 .pet-hero.cut.flat .pet-hero-img { height: calc(100% - 14px); }
+
+/* Cat cards and the photo on a cat's page use the app's green theme. */
+.pet-card, .pet-hero { --pet: #3f7d6e; }

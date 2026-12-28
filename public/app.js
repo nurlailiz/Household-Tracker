@@ -48,8 +48,8 @@ function age(birthday) {
 
 const CAT_COLORS = ['#e08a5c', '#6b8fd6', '#9b7bd1', '#4fa58a', '#d16b8f', '#c9a13b', '#5f9fb8'];
 function avatar(cat, cls = '') {
-  // A light tint behind photos, so cut-outs (see-through background) sit on the cat's colour.
-  if (cat.photo) return `<img class="avatar ${cls}${/^data:image\/png/.test(cat.photo) ? ' cut' : ''}" src="${esc(cat.photo)}" alt="" style="background:color-mix(in srgb, ${catColor(cat)} 30%, #fff)">`;
+  // A light theme tint behind photos, so cut-outs (see-through background) sit on the app's colour.
+  if (cat.photo) return `<img class="avatar ${cls}${isCutout(cat.photo) ? ' cut' : ''}${flatBottom(cat.photo) ? ' flat' : ''}" src="${esc(cat.photo)}" alt="" style="background:var(--accent-soft)">`;
   return `<span class="avatar ${cls}" style="background:${catColor(cat)}">${esc(cat.name[0]?.toUpperCase() || '?')}</span>`;
 }
 
@@ -1232,7 +1232,7 @@ function renderCats() {
   const chips = `<div class="pet-head"><h2>Your cats</h2>
       <button class="pet-link" data-action="addCat">＋ Add cat</button></div>
     ${cats.length ? `<div class="pet-row">${cats.map((c) => `<button class="pet-card" data-action="pickCat" data-id="${c.id}" data-cat="${c.id}"
-        aria-label="Open ${esc(c.name)}" style="--pet:${catColor(c)}">
+        aria-label="Open ${esc(c.name)}">
         <span class="pet-name">${esc(c.name)}</span>
         <span class="pet-pic${isCutout(c.photo) ? ' cut' : ''}${flatBottom(c.photo) ? ' flat' : ''}">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : `<span class="pet-initial">${esc(c.name[0]?.toUpperCase() || '?')}</span>`}</span>
       </button>`).join('')}</div>` : ''}`;
@@ -1273,7 +1273,7 @@ function renderCats() {
   const profile = `<div class="pet-bar">
       <button class="pet-float" data-action="pickCat" data-id="all" aria-label="Back to Overview">‹</button>
       <button class="pet-float edit" data-action="editCat" data-id="${cat.id}">✎ Edit</button></div>
-    <div class="pet-hero${isCutout(cat.photo) ? ' cut' : ''}${flatBottom(cat.photo) ? ' flat' : ''}${anim ? ' enter' : ''}" style="--pet:${catColor(cat)}">
+    <div class="pet-hero${isCutout(cat.photo) ? ' cut' : ''}${flatBottom(cat.photo) ? ' flat' : ''}${anim ? ' enter' : ''}">
       ${cat.photo ? `<img class="pet-hero-img" src="${esc(cat.photo)}" alt="${esc(cat.name)}">`
         : `<button class="pet-hero-none" data-action="editCat" data-id="${cat.id}"><span class="pet-hero-img">${esc(cat.name[0]?.toUpperCase() || '?')}</span><small>＋ Add a photo</small></button>`}
     </div>
