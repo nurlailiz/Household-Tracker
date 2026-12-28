@@ -824,3 +824,9 @@ html[data-vt="close"]::view-transition-old(pet-sheet) { animation: pet-down .3s 
 @keyframes pet-down { 45% { opacity: 0; } to { transform: translateY(35vh); opacity: 0; } }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
 @media (prefers-reduced-motion: reduce) { .pet-hero.enter .pet-hero-img, .pet-sheet.enter { animation: none; } }
+
+/* A cut-out with a straight bottom rises from the card's bottom edge, and runs under the sheet on its page. */
+.pet-card { position: relative; overflow: hidden; }
+.pet-pic.cut.flat { position: static; }
+.pet-pic.cut.flat img { left: 0; bottom: 0; width: 100%; height: calc(100% - 50px); padding: 0 5%; box-sizing: border-box; }
+.pet-hero.cut.flat .pet-hero-img { height: calc(100% - 14px); }

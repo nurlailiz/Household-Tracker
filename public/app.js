@@ -1234,7 +1234,7 @@ function renderCats() {
     ${cats.length ? `<div class="pet-row">${cats.map((c) => `<button class="pet-card" data-action="pickCat" data-id="${c.id}" data-cat="${c.id}"
         aria-label="Open ${esc(c.name)}" style="--pet:${catColor(c)}">
         <span class="pet-name">${esc(c.name)}</span>
-        <span class="pet-pic${isCutout(c.photo) ? ' cut' : ''}">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : `<span class="pet-initial">${esc(c.name[0]?.toUpperCase() || '?')}</span>`}</span>
+        <span class="pet-pic${isCutout(c.photo) ? ' cut' : ''}${flatBottom(c.photo) ? ' flat' : ''}">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : `<span class="pet-initial">${esc(c.name[0]?.toUpperCase() || '?')}</span>`}</span>
       </button>`).join('')}</div>` : ''}`;
 
   if (!cats.length) {
@@ -1273,7 +1273,7 @@ function renderCats() {
   const profile = `<div class="pet-bar">
       <button class="pet-float" data-action="pickCat" data-id="all" aria-label="Back to Overview">‹</button>
       <button class="pet-float edit" data-action="editCat" data-id="${cat.id}">✎ Edit</button></div>
-    <div class="pet-hero${isCutout(cat.photo) ? ' cut' : ''}${anim ? ' enter' : ''}" style="--pet:${catColor(cat)}">
+    <div class="pet-hero${isCutout(cat.photo) ? ' cut' : ''}${flatBottom(cat.photo) ? ' flat' : ''}${anim ? ' enter' : ''}" style="--pet:${catColor(cat)}">
       ${cat.photo ? `<img class="pet-hero-img" src="${esc(cat.photo)}" alt="${esc(cat.name)}">`
         : `<button class="pet-hero-none" data-action="editCat" data-id="${cat.id}"><span class="pet-hero-img">${esc(cat.name[0]?.toUpperCase() || '?')}</span><small>＋ Add a photo</small></button>`}
     </div>
@@ -1344,6 +1344,32 @@ function renderCats() {
 }
 
 const isCutout = (photo) => /^data:image\/png/.test(photo || '');
+
+// A cut-out whose bottom is cut off straight (the cat runs off the bottom of the picture) sits on the bottom
+// edge of its card, and runs under the sheet on its page. Worked out once per photo, then shown on the next render.
+const flatCache = new Map();
+function flatBottom(photo) {
+  if (!isCutout(photo)) return false;
+  if (flatCache.has(photo)) return flatCache.get(photo);
+  flatCache.set(photo, false);
+  const img = new Image();
+  img.onload = () => { if (isFlatBottom(img)) { flatCache.set(photo, true); scheduleRender(); } };
+  img.src = photo;
+  return false;
+}
+function isFlatBottom(img) {
+  const k = Math.min(1, 300 / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const solid = (y) => { let n = 0; for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 128) n++; return n; };
+  let y = h - 1;
+  while (y > 0 && solid(y) === 0) y--; // skip the see-through margin
+  return Math.max(solid(y), solid(Math.max(0, y - 1))) >= w * 0.25;
+}
 
 // series: [{ name, color (null = theme accent with shaded area), points: [{ date, kg }] }]
 // Lists on a cat's page show the newest few; "Show all" expands one list until you switch cats.
