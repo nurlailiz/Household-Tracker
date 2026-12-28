@@ -80,21 +80,11 @@ const personDot = (name) => `<i class="person" style="background:${personColor(n
 
 const wasEdited = (item) => item.updatedBy && item.updatedAt && item.updatedAt !== item.createdAt;
 
-// Short "Added by X · 2h ago" / "Updated by Y · 5m ago" line for list items.
-function byline(item, verb) {
-  if (!item) return '';
-  const edited = wasEdited(item);
-  const who = edited ? item.updatedBy : item.createdBy;
-  if (!who) return '';
-  const action = verb || (edited ? 'Updated' : 'Added');
-  return `<span class="by">${personDot(who)}${action} by ${esc(who)} · ${ago(edited ? item.updatedAt : item.createdAt)}</span>`;
-}
-
-// Fuller history shown at the top of edit forms.
+// Who added an entry and who last edited it: shown at the top of its edit form (not in the lists).
 function history(item) {
   if (!item?.createdBy) return '';
   let h = `<span class="by">${personDot(item.createdBy)}Added by ${esc(item.createdBy)} · ${ago(item.createdAt)}</span>`;
-  if (wasEdited(item)) h += `<span class="by">${personDot(item.updatedBy)}Last updated by ${esc(item.updatedBy)} · ${ago(item.updatedAt)}</span>`;
+  if (wasEdited(item)) h += `<span class="by">${personDot(item.updatedBy)}Last edited by ${esc(item.updatedBy)} · ${ago(item.updatedAt)}</span>`;
   return `<div class="history">${h}</div>`;
 }
 
@@ -1254,7 +1244,6 @@ function renderCats() {
     ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join('')}</div>` : ''}
     ${healthFacts(cat)}
     ${cat.notes ? `<p class="notes">${esc(cat.notes)}</p>` : ''}
-    <div class="small" style="margin-top:12px">${byline(cat)}</div>
   </div>`;
 
   const weightCard = `<div class="card">
@@ -1264,7 +1253,7 @@ function renderCats() {
       const i = weights.indexOf(w), prev = weights[i - 1];
       return `<li class="clickable" data-action="editWeight" data-id="${w.id}">
         <div class="grow"><div class="title">${fmtKg(w.kg)}</div><div class="meta">${fmtDate(w.date)}${w.notes ? ' · ' + esc(w.notes) : ''}</div>
-        <div class="meta">${byline(w)}</div></div>
+        </div>
         ${prev ? diffBadge(kgDiff(w.kg, prev.kg)) : ''}</li>`;
     }).join('')}</ul>
     ${moreButton('weights', weights.length)}`
@@ -1289,7 +1278,7 @@ function renderCats() {
         ${older && (older.food || '') !== (f.food || '') ? `<div class="meta">Changed from ${esc(older.food || 'food')}</div>` : ''}
         ${f.notes ? `<div class="meta">${esc(f.notes)}</div>` : ''}
         ${!f.date && f.time ? `<div class="meta">From the old feeding schedule (${esc(f.time)}). Tap to set its date.</div>` : ''}
-        <div class="meta">${byline(f)}</div></div></li>`;
+        </div></li>`;
     }).join('')}</ul>${moreButton('food', foods.length)}`
     : `<p class="empty">Note the food you give and from which date. Add a new entry whenever the food changes, so you can see what was given when.</p>`}
   </div>`;
@@ -1303,7 +1292,7 @@ function renderCats() {
       <div class="grow"><div class="title">${esc(eventLabel(e))}</div>
       <div class="meta">${e.date > today() ? `Planned for ${fmtDate(e.date)}` : fmtDate(e.date)}${due ? ` · next ${fmtDate(due)}` : ''}${e.notes ? ' · ' + esc(e.notes) : ''}</div>
       ${done ? `<div class="meta">Next one done: ${esc(eventLabel(done))} on ${fmtShort(done.date)}</div>` : ''}
-      <div class="meta">${byline(e)}</div></div>
+      </div>
       ${e.date > today() ? dueBadge(e.date) : done ? '<span class="badge ok">✓ Done</span>' : due ? dueBadge(due) : ''}</li>`;
     }).join('')}</ul>${moreButton('events', events.length)}`
     : `<p class="empty">Record vaccines, deflea and deworm treatments, vet visits and more. Set a "next due" date to get a reminder.</p>`}
@@ -1374,9 +1363,6 @@ function renderCatsOverview() {
     const ws = weightsOf(c.id), lastW = ws[ws.length - 1], prevW = ws[ws.length - 2];
     const foods = foodLog(c.id), food = foods.find((f) => foodDate(f) <= today());
     const due = nextDue(c.id);
-    // Most recent change to anything about this cat.
-    const related = [c, ...ws, ...foods, ...S.db.events.filter((e) => e.catId === c.id)];
-    const latest = related.reduce((a, b) => ((b.updatedAt || '') > (a.updatedAt || '') ? b : a), c);
     return `<div class="cat-card" role="button" tabindex="0" data-action="pickCat" data-id="${c.id}" aria-label="Open ${esc(c.name)}">
       <div class="row">${avatar(c)}<div class="grow"><div class="title">${esc(c.name)}</div>
         <div class="meta">${esc([c.sex, age(c.birthday)].filter(Boolean).join(' · ') || c.breed || '')}</div></div>
@@ -1386,7 +1372,6 @@ function renderCatsOverview() {
         <div><dt>Next up</dt><dd>${due ? `${esc(due.label || due.e.type)} ${dueBadge(due.due)}` : '<span class="muted">Nothing scheduled</span>'}</dd></div>
         <div><dt>Food</dt><dd>${food ? `${esc(food.food || 'Food')}<span class="meta"> · since ${fmtShort(foodDate(food))}</span>` : '<span class="muted">—</span>'}</dd></div>
       </dl>
-      <div class="small">${byline(latest)}</div>
     </div>`;
   }).join('');
 

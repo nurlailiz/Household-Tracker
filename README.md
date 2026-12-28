@@ -12,7 +12,7 @@ The first screen: an overview of everything.
 - **💸 This budget period:** each person's income, spending and what's left. Tap a person to open their Spending tab.
 - **🛒 To buy:** the shopping list, which you can tick off right there, plus anything **⚠️ expiring soon**.
 
-**Who changed what:** every cat record, weight, food entry, date, income, spending and grocery item shows who added it or last updated it, and when (for example *Updated by Husband · 5m ago*). Edit forms show the full history. **⚙️ → Recent activity** lists recent changes from both of you across all modules.
+**Who changed what:** open any cat record, weight, food entry, date, income or spending to edit it, and the top of the form shows who added it and who last edited it, and when (for example *Last edited by Husband · 5m ago*). The lists themselves stay clean. For grocery items, tap **ⓘ**. **⚙️ → Recent activity** lists recent changes from both of you across all modules.
 
 ### ⚙️ Settings menu
 The ⚙️ button (top right) opens a menu: **Household**, **Currency**, **Recent activity**, **Refresh app**, **Import records** and **Sign out**. The header greets whoever is signed in ("Good morning / afternoon / evening, …").
