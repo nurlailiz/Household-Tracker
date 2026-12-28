@@ -1364,6 +1364,7 @@ function weightStatus(c) {
   };
 }
 
+// Compact, so every cat fits side by side in one row.
 function weightCard(c) {
   const st = weightStatus(c);
   if (!st) return '';
@@ -1373,15 +1374,15 @@ function weightCard(c) {
   const withYou = adopted && adopted <= today() ? `day ${daysBetween(adopted, today()) + 1} with you` : '';
   const [num, unit] = st.last.kg < 1 ? [Math.round(st.last.kg * 1000), 'g'] : [Number(st.last.kg).toFixed(2), 'kg'];
   const when = st.ago <= 0 ? 'today' : st.ago === 1 ? 'yesterday' : `${st.ago} days ago`;
-  const badges = [st.due && '<span class="badge warn">! Weigh-in due</span>', st.slow && '<span class="badge danger">Slow gain</span>',
-    !st.due && !st.slow && '<span class="badge ok">✓ On track</span>'].filter(Boolean).join('');
+  const badge = st.due ? '<span class="badge warn">! Weigh-in due</span>' : st.slow ? '<span class="badge danger">Slow gain</span>' : '<span class="badge ok">✓ On track</span>';
   return `<div class="w-card" role="button" tabindex="0" data-action="pickCat" data-id="${c.id}" aria-label="Open ${esc(c.name)}">
-    <div class="w-top"><div class="grow">
-        <div class="w-name"><i class="w-ring" style="border-color:${catColor(c)}"></i>${esc(c.name)}</div>
-        <div class="meta">${esc([ageText, withYou].filter(Boolean).join(' · '))}</div></div>
-      <div class="w-kg"><strong>${num}</strong><span>${unit}</span><div class="meta w-mono">${when}</div></div></div>
-    <div class="w-bottom">${badges}${st.rate !== null ? `<span class="w-mono">${st.rate >= 0 ? '+' : '−'}${Math.abs(st.rate)} g/day</span>` : ''}
-      ${st.expect ? `<div class="w-mono w-expect">Expect ${kgRange(st.expect)} today</div>` : ''}</div>
+    <div class="w-name"><i class="w-ring" style="border-color:${catColor(c)}"></i><span>${esc(c.name)}</span></div>
+    ${[ageText, withYou].filter(Boolean).map((t) => `<div class="w-meta">${esc(t)}</div>`).join('')}
+    <div class="w-kg"><strong>${num}</strong><span>${unit}</span></div>
+    <div class="w-meta w-mono">${when}</div>
+    <div class="w-bottom">${badge}
+      ${st.rate !== null ? `<div class="w-mono">${st.rate >= 0 ? '+' : '−'}${Math.abs(st.rate)} g/day</div>` : ''}
+      ${st.expect ? `<div class="w-mono w-expect"><span>Expect today</span>${kgRange(st.expect)}</div>` : ''}</div>
   </div>`;
 }
 

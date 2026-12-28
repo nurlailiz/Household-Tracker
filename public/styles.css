@@ -659,19 +659,33 @@ body.nav-open { overflow: hidden; }
 .food-date small { font-size: .65rem; font-weight: 600; opacity: .8; }
 
 /* ---------- Cats overview: weight cards + weight over time ---------- */
-.w-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px; }
-.w-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; cursor: pointer; }
+.w-cards {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(102px, 1fr); gap: 8px;
+  overflow-x: auto; scrollbar-width: none; margin: 0 0 14px; padding-bottom: 2px;
+}
+.w-cards::-webkit-scrollbar { display: none; }
+.w-card { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; cursor: pointer; }
 .w-card:hover, .w-card:focus-visible { border-color: var(--accent); outline: none; }
-.w-top { display: flex; align-items: flex-start; gap: 10px; padding-bottom: 12px; border-bottom: 1px dashed var(--border); }
-.w-top .meta { color: var(--muted); font-size: .84rem; margin-top: 4px; }
-.w-name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 1.2rem; }
-.w-ring { width: 15px; height: 15px; border-radius: 50%; border: 3.5px solid; flex-shrink: 0; box-sizing: border-box; }
-.w-kg { text-align: right; white-space: nowrap; }
-.w-kg strong { font-size: 2rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.w-kg span { font-size: .95rem; margin-left: 3px; color: var(--muted); }
-.w-bottom { padding-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
-.w-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; }
-.w-expect { flex-basis: 100%; }
+.w-name { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: .95rem; min-width: 0; }
+.w-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-ring { width: 12px; height: 12px; border-radius: 50%; border: 3px solid; flex-shrink: 0; box-sizing: border-box; }
+.w-meta { color: var(--muted); font-size: .7rem; line-height: 1.25; margin-top: 2px; }
+.w-kg { margin-top: 8px; white-space: nowrap; line-height: 1; }
+.w-kg strong { font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.w-kg span { font-size: .75rem; margin-left: 2px; color: var(--muted); }
+.w-bottom { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); display: grid; gap: 4px; justify-items: start; }
+.w-bottom .badge { font-size: .66rem; padding: 2px 6px; white-space: nowrap; }
+.w-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .74rem; white-space: nowrap; }
+.w-expect { color: var(--muted); }
+.w-expect span { display: block; font-family: inherit; font-size: .64rem; }
+/* Small phones: tighter cards so three still fit across. */
+@media (max-width: 360px) {
+  .w-cards { grid-auto-columns: minmax(84px, 1fr); gap: 6px; }
+  .w-card { padding: 8px; }
+  .w-kg strong { font-size: 1.2rem; }
+  .w-mono { font-size: .66rem; }
+  .w-expect, .w-bottom .badge { white-space: normal; }
+}
 .w-legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; }
 .w-chip {
   display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 999px;
