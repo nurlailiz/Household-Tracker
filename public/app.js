@@ -1260,14 +1260,14 @@ function renderCats() {
   const weightCard = `<div class="card">
     <div class="section-head"><h2>⚖️ Weight</h2><button class="btn primary" data-action="addWeight">＋ Log weight</button></div>
     ${weights.length ? weightChart([{ name: cat.name, color: null, points: weights }]) : ''}
-    ${weights.length ? `<ul class="list">${weights.slice().reverse().slice(0, S.showAllWeights ? undefined : 6).map((w) => {
+    ${weights.length ? `<ul class="list">${clipList('weights', weights.slice().reverse()).map((w) => {
       const i = weights.indexOf(w), prev = weights[i - 1];
       return `<li class="clickable" data-action="editWeight" data-id="${w.id}">
         <div class="grow"><div class="title">${fmtKg(w.kg)}</div><div class="meta">${fmtDate(w.date)}${w.notes ? ' · ' + esc(w.notes) : ''}</div>
         <div class="meta">${byline(w)}</div></div>
         ${prev ? diffBadge(kgDiff(w.kg, prev.kg)) : ''}</li>`;
     }).join('')}</ul>
-    ${weights.length > 6 ? `<button class="btn ghost" data-action="toggleWeights">${S.showAllWeights ? 'Show less' : `Show all ${weights.length}`}</button>` : ''}`
+    ${moreButton('weights', weights.length)}`
     : `<p class="empty">No weigh-ins yet.</p>`}
   </div>`;
 
@@ -1275,7 +1275,7 @@ function renderCats() {
   const nowFood = foods.find((f) => foodDate(f) <= today());
   const foodCard = `<div class="card">
     <div class="section-head"><h2>🍽️ Food</h2><button class="btn primary" data-action="addFood">＋ Add food</button></div>
-    ${foods.length ? `<ul class="list">${foods.map((f, i) => {
+    ${foods.length ? `<ul class="list">${clipList('food', foods).map((f, i) => {
       const from = foodDate(f), newer = foods[i - 1], older = foods[i + 1];
       const until = newer ? foodDate(newer) : null;
       const span = from > today() ? `Starts ${fmtDate(from)}`
@@ -1290,13 +1290,13 @@ function renderCats() {
         ${f.notes ? `<div class="meta">${esc(f.notes)}</div>` : ''}
         ${!f.date && f.time ? `<div class="meta">From the old feeding schedule (${esc(f.time)}). Tap to set its date.</div>` : ''}
         <div class="meta">${byline(f)}</div></div></li>`;
-    }).join('')}</ul>`
+    }).join('')}</ul>${moreButton('food', foods.length)}`
     : `<p class="empty">Note the food you give and from which date. Add a new entry whenever the food changes, so you can see what was given when.</p>`}
   </div>`;
 
   const eventsCard = `<div class="card">
     <div class="section-head"><h2>📅 Important dates</h2><button class="btn primary" data-action="addEvent">＋ Add</button></div>
-    ${events.length ? `<ul class="list">${events.map((e) => {
+    ${events.length ? `<ul class="list">${clipList('events', events).map((e) => {
       const due = dueFor(e), done = due && followUpOf(e);
       return `<li class="clickable" data-action="editEvent" data-id="${e.id}">
       <span style="font-size:1.4rem" aria-hidden="true">${eventIcon(e)}</span>
@@ -1305,7 +1305,7 @@ function renderCats() {
       ${done ? `<div class="meta">Next one done: ${esc(eventLabel(done))} on ${fmtShort(done.date)}</div>` : ''}
       <div class="meta">${byline(e)}</div></div>
       ${e.date > today() ? dueBadge(e.date) : done ? '<span class="badge ok">✓ Done</span>' : due ? dueBadge(due) : ''}</li>`;
-    }).join('')}</ul>`
+    }).join('')}</ul>${moreButton('events', events.length)}`
     : `<p class="empty">Record vaccines, deflea and deworm treatments, vet visits and more. Set a "next due" date to get a reminder.</p>`}
   </div>`;
 
@@ -1313,6 +1313,12 @@ function renderCats() {
 }
 
 // series: [{ name, color (null = theme accent with shaded area), points: [{ date, kg }] }]
+// Lists on a cat's page show the newest few; "Show all" expands one list until you switch cats.
+const LIST_MAX = 4;
+const clipList = (key, items) => (S.expanded?.[key] ? items : items.slice(0, LIST_MAX));
+const moreButton = (key, n) => (n > LIST_MAX
+  ? `<button class="btn ghost list-more" data-action="toggleList" data-id="${key}" aria-expanded="${!!S.expanded?.[key]}">${S.expanded?.[key] ? 'Show less' : `Show all ${n}`}</button>` : '');
+
 function weightChart(series) {
   const W = 360, H = 160, P = { l: 30, r: 10, t: 10, b: 20 };
   series = series.map((s) => ({ ...s, points: s.points.slice(-24) })).filter((s) => s.points.length);
@@ -1430,8 +1436,8 @@ ACTIONS.calMonth = (n) => { S.calMonth = shiftMonth(S.calMonth || today().slice(
 ACTIONS.calToday = () => { S.calMonth = today().slice(0, 7); S.calDay = today(); render(); };
 ACTIONS.calDay = (d) => { S.calDay = S.calDay === d ? null : d; render(); };
 
-ACTIONS.pickCat = (id) => { S.catId = id; store.set('catId', id); render(); };
-ACTIONS.toggleWeights = () => { S.showAllWeights = !S.showAllWeights; render(); };
+ACTIONS.pickCat = (id) => { S.catId = id; S.expanded = {}; store.set('catId', id); render(); };
+ACTIONS.toggleList = (key) => { S.expanded = { ...S.expanded, [key]: !S.expanded?.[key] }; render(); };
 ACTIONS.toggleReminders = () => { S.showAllReminders = !S.showAllReminders; render(); };
 
 function catForm(cat) {
