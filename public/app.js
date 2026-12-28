@@ -1545,7 +1545,7 @@ function catCalendar() {
   for (let i = 0; i < lead; i++) cells.push('<span></span>');
   for (let d = 1; d <= days; d++) {
     const date = `${month}-${pad(d)}`, items = by[date] || [];
-    const cls = ['cal-day', items.length && 'has', items.length && date < t && 'overdue', date === t && 'today'].filter(Boolean).join(' ');
+    const cls = ['cal-day', items.length && 'has', items.length && date < t && 'overdue', items.length && date > t && 'future', date === t && 'today'].filter(Boolean).join(' ');
     cells.push(`<button class="${cls}" data-action="calDay" data-id="${date}" aria-pressed="${S.calDay === date}"
       aria-label="${fmtDate(date)}${items.length ? `: ${items.length} scheduled` : ''}">${d}</button>`);
   }
