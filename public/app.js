@@ -48,7 +48,8 @@ function age(birthday) {
 
 const CAT_COLORS = ['#e08a5c', '#6b8fd6', '#9b7bd1', '#4fa58a', '#d16b8f', '#c9a13b', '#5f9fb8'];
 function avatar(cat, cls = '') {
-  if (cat.photo) return `<img class="avatar ${cls}" src="${esc(cat.photo)}" alt="">`;
+  // A light tint behind photos, so cut-outs (see-through background) sit on the cat's colour.
+  if (cat.photo) return `<img class="avatar ${cls}${/^data:image\/png/.test(cat.photo) ? ' cut' : ''}" src="${esc(cat.photo)}" alt="" style="background:color-mix(in srgb, ${catColor(cat)} 30%, #fff)">`;
   return `<span class="avatar ${cls}" style="background:${catColor(cat)}">${esc(cat.name[0]?.toUpperCase() || '?')}</span>`;
 }
 
@@ -375,8 +376,8 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, onDelete, del
       const file = photoInput.files[0];
       if (!file) return;
       try {
-        hidden.value = await resizeImage(file, 320);
-        $('#photoPreview', modal).innerHTML = `<img class="avatar lg" src="${hidden.value}" alt="">`;
+        hidden.value = await resizeImage(file, 360);
+        $('#photoPreview', modal).innerHTML = `<img class="avatar lg${/^data:image\/png/.test(hidden.value) ? ' cut' : ''}" src="${hidden.value}" alt="" style="background:var(--accent-soft)">`;
       } catch { err.textContent = 'Could not read that image.'; }
     };
     $('#photoClear', modal).onclick = () => { hidden.value = ''; $('#photoPreview', modal).innerHTML = ''; };
@@ -413,21 +414,46 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, onDelete, del
   if (first && (auto || matchMedia('(pointer: fine)').matches)) first.focus();
 }
 
+// Photos are shrunk before saving. One with a see-through background (a cut-out) stays PNG and is trimmed
+// to the cat, so it sits on the cat's colour; any other photo becomes a JPEG.
 function resizeImage(file, max) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const scale = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * scale);
-      c.height = Math.round(img.height * scale);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(img.src);
-      resolve(c.toDataURL('image/jpeg', 0.82));
+      const cut = cutoutBox(img);
+      const { x, y, w, h } = cut || { x: 0, y: 0, w: img.width, h: img.height };
+      const scale = Math.min(1, (cut ? Math.round(max * 1.15) : max) / Math.max(w, h));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * scale));
+      c.height = Math.max(1, Math.round(h * scale));
+      c.getContext('2d').drawImage(img, x, y, w, h, 0, 0, c.width, c.height);
+      resolve(cut ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82));
     };
     img.onerror = reject;
     img.src = URL.createObjectURL(file);
   });
+}
+
+// If at least 3% of the picture is see-through, returns the box around the rest (with a small margin); otherwise null.
+function cutoutBox(img) {
+  const k = Math.min(1, 400 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * k));
+  c.height = Math.max(1, Math.round(img.height * k));
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  const { data } = ctx.getImageData(0, 0, c.width, c.height);
+  let clear = 0, x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    if (data[(y * c.width + x) * 4 + 3] < 24) { clear++; continue; }
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  if (clear < c.width * c.height * 0.03 || x1 < 0) return null;
+  const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(c.width - 1, x1 + pad); y1 = Math.min(c.height - 1, y1 + pad);
+  return { x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k };
 }
 
 // ============================================================
@@ -1200,12 +1226,18 @@ function tidyCatProfiles() {
 function renderCats() {
   const cats = S.db.cats;
   const cat = currentCat();
-  const chips = `<div class="chips">
-    ${cats.length ? `<button class="chip" data-action="pickCat" data-id="all" aria-pressed="${S.catId === 'all'}">
-      <span class="avatar all" aria-hidden="true">🐾</span>Overview</button>` : ''}
-    ${cats.map((c) => `<button class="chip" data-action="pickCat" data-id="${c.id}" aria-pressed="${c.id === cat?.id}">
-      ${avatar(c)}${esc(c.name)}</button>`).join('')}
-    <button class="chip add" data-action="addCat">＋ Add cat</button></div>`;
+  // A card per cat with its photo. Tap a card to open that cat; tap it again (or ‹ Overview) to go back.
+  const chips = `<div class="pet-head">
+      ${cat ? '<button class="pet-link" data-action="pickCat" data-id="all">‹ Overview</button>' : '<h2>Your cats</h2>'}
+      <button class="pet-link" data-action="addCat">＋ Add cat</button></div>
+    ${cats.length ? `<div class="pet-row">${cats.map((c) => {
+      const on = c.id === cat?.id, cut = /^data:image\/png/.test(c.photo || '');
+      return `<button class="pet-card" data-action="pickCat" data-id="${on ? 'all' : c.id}" aria-pressed="${on}"
+        aria-label="${on ? `${esc(c.name)}, back to Overview` : `Open ${esc(c.name)}`}" style="--pet:${catColor(c)}">
+        <span class="pet-name">${esc(c.name)}</span>
+        <span class="pet-pic${cut ? ' cut' : ''}">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : `<span class="pet-initial">${esc(c.name[0]?.toUpperCase() || '?')}</span>`}</span>
+      </button>`;
+    }).join('')}</div>` : ''}`;
 
   if (!cats.length) {
     return chips + `<div class="card empty"><p style="font-size:2.5rem;margin:0">🐾</p>

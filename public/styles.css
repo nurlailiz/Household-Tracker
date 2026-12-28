@@ -709,3 +709,42 @@ body.nav-open { overflow: hidden; }
 @keyframes cal-next { from { transform: translateX(28px); opacity: .2; } to { transform: none; opacity: 1; } }
 @keyframes cal-prev { from { transform: translateX(-28px); opacity: .2; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cal-grid.slide-next, .cal-grid.slide-prev { animation: none; } }
+
+/* ---------- Cats: a card per cat at the top ---------- */
+.pet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+.pet-head h2 { margin: 0; font-size: 1.15rem; }
+.pet-link { border: 0; background: none; font: inherit; font-weight: 700; color: var(--accent); padding: 6px 2px; min-height: 40px; cursor: pointer; }
+.pet-row {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(92px, 1fr); gap: 10px;
+  overflow-x: auto; scrollbar-width: none; padding: 8px 8px 16px; margin: -4px -8px 0;
+}
+.pet-row::-webkit-scrollbar { display: none; }
+.pet-card {
+  --pet: #888; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0;
+  padding: 14px 8px 14px; border: 0; border-radius: 22px; cursor: pointer; font: inherit; color: #fff;
+  background: color-mix(in srgb, var(--pet) 72%, #fff);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .08); transition: transform .15s ease, box-shadow .15s ease;
+}
+.pet-card:active { transform: scale(.97); }
+.pet-card[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--pet), 0 6px 16px rgba(0, 0, 0, .15); }
+.pet-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.pet-name {
+  font-weight: 800; font-size: 1.05rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+}
+.pet-pic {
+  position: relative; width: min(88px, 100%); aspect-ratio: 1; border-radius: 50%;
+  background: rgba(255, 255, 255, .9); display: grid; place-items: center; overflow: hidden;
+}
+.pet-pic img { width: 100%; height: 100%; object-fit: cover; }
+/* A cut-out sits in the circle and pops out over its top edge, like a sticker. */
+.pet-pic.cut { overflow: visible; }
+.pet-pic.cut img {
+  position: absolute; left: 0; bottom: 4%; width: 100%; height: 122%;
+  object-fit: contain; object-position: center bottom; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .18));
+}
+.pet-initial { font-size: 2.2rem; font-weight: 800; color: var(--pet); }
+@media (prefers-color-scheme: dark) { .pet-card { background: color-mix(in srgb, var(--pet) 78%, #fff); } }
+@media (max-width: 360px) { .pet-row { gap: 8px; grid-auto-columns: minmax(82px, 1fr); } .pet-card { padding: 12px 6px; gap: 10px; } .pet-name { font-size: .95rem; } }
+/* Cut-out photos show the whole cat in round photos, instead of being cropped. */
+img.avatar.cut { object-fit: contain; padding: 6%; box-sizing: border-box; }

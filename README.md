@@ -23,12 +23,13 @@ The ⚙️ button (top right) opens a menu: **Household**, **Currency**, **Recen
 - Each person appears after they've signed in once.
 
 ### 🐱 Cats
+- **Cat cards** at the top of Cats: one colourful card per cat with its name and photo. Tap a card to open that cat; tap it again, or ‹ Overview, to go back. A photo with a see-through background (a cut-out, e.g. from the iPhone's *lift subject* in Photos) keeps it, and is trimmed to the cat.
 - **Profiles** for multiple cats: photo, breed, sex, birthday (age worked out for you), **adopted date**, colour, microchip and notes
 - **🩺 Health** on each profile:
   - **FIV/FeLV** result and test date (a profile field; edit it with **Edit**)
   - **Vaccination** status: *1st dose done*, *2nd dose done*, then *Fully vaccinated* after **3 doses** (or a yearly booster), worked out from the vaccination entries in Important dates. Before that it shows the next dose date; once fully vaccinated it shows the **yearly booster**, a year after the last shot unless you entered a different next-due date. The booster also appears in Coming up and on Home. You can set the status by hand in **Edit**.
   - **Last deworm** and **last deflea**, with next due dates, taken from Important dates (*Deworm + flea* counts for both).
-- **🐾 Overview** (first chip): a **calendar** of the month at the top, where every day with something scheduled (a next-due date or a planned visit) is highlighted, red if it's overdue. Tap a highlighted day to see what's on; ‹ › changes month. Swipe the calendar left or right (or use ‹ ›) to change month. Below it: Coming up, then the weight section, then a card for each cat with its next due date and current food.
+- **🐾 Overview** (what Cats opens on): a **calendar** of the month at the top, where every day with something scheduled (a next-due date or a planned visit) is highlighted, red if it's overdue. Tap a highlighted day to see what's on; ‹ › changes month. Swipe the calendar left or right (or use ‹ ›) to change month. Below it: Coming up, then the weight section, then a card for each cat with its next due date and current food.
 - **Weight on the Overview:** a compact card per cat, all side by side in one row, with its age in weeks and days with you, latest weight and how long ago, gain per day since the weigh-in before, and a badge: *On track*, *Weigh-in due* (kittens after 7 days, adults after 30) or *Slow gain* (a kitten gaining under 10 g a day). For kittens it also shows the weight to expect today (10–15 g a day since the last weigh-in). **Weight over time** puts every cat on one graph: tap a name to hide or show its line. A dashed line marks today, and a shaded fan from each kitten's last weigh-in shows the healthy range ahead.
 - **Weight log** with a graph for each cat and the change since the last weigh-in
 - On a cat's page, Important dates, Weight and Food each show the **newest 4**; tap **Show all** to see the rest (it folds back when you switch cats)
