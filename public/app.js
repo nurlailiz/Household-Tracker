@@ -570,6 +570,8 @@ function render() {
     if (active) $('#groceryAdd').elements[active].focus();
   }
   window.scrollTo(0, scroll);
+  const bar = $('.topbar');
+  if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
 }
 
 document.addEventListener('click', (e) => {
@@ -1226,18 +1228,14 @@ function tidyCatProfiles() {
 function renderCats() {
   const cats = S.db.cats;
   const cat = currentCat();
-  // A card per cat with its photo. Tap a card to open that cat; tap it again (or ‹ Overview) to go back.
-  const chips = `<div class="pet-head">
-      ${cat ? '<button class="pet-link" data-action="pickCat" data-id="all">‹ Overview</button>' : '<h2>Your cats</h2>'}
+  // A card per cat with its photo (on the Overview). Tap a card to open that cat's page.
+  const chips = `<div class="pet-head"><h2>Your cats</h2>
       <button class="pet-link" data-action="addCat">＋ Add cat</button></div>
-    ${cats.length ? `<div class="pet-row">${cats.map((c) => {
-      const on = c.id === cat?.id, cut = /^data:image\/png/.test(c.photo || '');
-      return `<button class="pet-card" data-action="pickCat" data-id="${on ? 'all' : c.id}" aria-pressed="${on}"
-        aria-label="${on ? `${esc(c.name)}, back to Overview` : `Open ${esc(c.name)}`}" style="--pet:${catColor(c)}">
+    ${cats.length ? `<div class="pet-row">${cats.map((c) => `<button class="pet-card" data-action="pickCat" data-id="${c.id}" data-cat="${c.id}"
+        aria-label="Open ${esc(c.name)}" style="--pet:${catColor(c)}">
         <span class="pet-name">${esc(c.name)}</span>
-        <span class="pet-pic${cut ? ' cut' : ''}">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : `<span class="pet-initial">${esc(c.name[0]?.toUpperCase() || '?')}</span>`}</span>
-      </button>`;
-    }).join('')}</div>` : ''}`;
+        <span class="pet-pic${isCutout(c.photo) ? ' cut' : ''}">${c.photo ? `<img src="${esc(c.photo)}" alt="">` : `<span class="pet-initial">${esc(c.name[0]?.toUpperCase() || '?')}</span>`}</span>
+      </button>`).join('')}</div>` : ''}`;
 
   if (!cats.length) {
     return chips + `<div class="card empty"><p style="font-size:2.5rem;margin:0">🐾</p>
@@ -1264,19 +1262,31 @@ function renderCats() {
   const events = S.db.events.filter((e) => e.catId === cat.id).sort((a, b) => b.date.localeCompare(a.date));
 
   const facts = [
-    ['Age', age(cat.birthday)], ['Birthday', fmtDate(cat.birthday)], ['Adopted', fmtDate(adoptedOf(cat))], ['Sex', cat.sex], ['Breed', cat.breed],
-    ['Colour', cat.color], ['Microchip', cat.microchip], ['Weight', latestW ? fmtKg(latestW.kg) : ''],
+    ['Birthday', fmtDate(cat.birthday)], ['Adopted', fmtDate(adoptedOf(cat))], ['Breed', cat.breed],
+    ['Colour', cat.color], ['Microchip', cat.microchip],
   ].filter(([, v]) => v);
 
-  const profile = `<div class="card">
-    <div class="profile">${avatar(cat, 'lg')}
-      <div class="grow"><h2>${esc(cat.name)}</h2>
-        <div class="muted small">${esc([cat.breed, age(cat.birthday)].filter(Boolean).join(' · ')) || 'Add details in the profile'}</div></div>
-      <button class="btn" data-action="editCat" data-id="${cat.id}">Edit</button></div>
-    ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join('')}</div>` : ''}
-    ${healthFacts(cat)}
-    ${cat.notes ? `<p class="notes">${esc(cat.notes)}</p>` : ''}
-  </div>`;
+  // The cat's page: a big photo on top; the info sheet scrolls up over it (see .pet-hero / .pet-sheet).
+  const anim = S.petAnim;
+  S.petAnim = null;
+  const sub = [latestW && fmtKg(latestW.kg), cat.sex].filter(Boolean).join(' · ');
+  const profile = `<div class="pet-bar">
+      <button class="pet-float" data-action="pickCat" data-id="all" aria-label="Back to Overview">‹</button>
+      <button class="pet-float edit" data-action="editCat" data-id="${cat.id}">✎ Edit</button></div>
+    <div class="pet-hero${isCutout(cat.photo) ? ' cut' : ''}${anim ? ' enter' : ''}" style="--pet:${catColor(cat)}">
+      ${cat.photo ? `<img class="pet-hero-img" src="${esc(cat.photo)}" alt="${esc(cat.name)}">`
+        : `<button class="pet-hero-none" data-action="editCat" data-id="${cat.id}"><span class="pet-hero-img">${esc(cat.name[0]?.toUpperCase() || '?')}</span><small>＋ Add a photo</small></button>`}
+    </div>
+    <div class="pet-sheet${anim ? ' enter' : ''}">
+      <div class="pet-info">
+        <span class="pet-paw" aria-hidden="true">🐾</span>
+        <div class="pet-title"><h2>${esc(cat.name)}</h2>${cat.birthday ? `<span class="pet-age">${esc(age(cat.birthday))}</span>` : ''}</div>
+        ${sub ? `<div class="pet-sub">${esc(sub)}</div>` : ''}
+        ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join('')}</div>` : ''}
+        ${healthFacts(cat)}
+        ${cat.notes ? `<p class="notes">${esc(cat.notes)}</p>` : ''}
+      </div>
+      <div class="pet-cards">`;
 
   const weightCard = `<div class="card">
     <div class="section-head"><h2>⚖️ Weight</h2><button class="btn primary" data-action="addWeight">＋ Log weight</button></div>
@@ -1330,8 +1340,10 @@ function renderCats() {
     : `<p class="empty">Record vaccines, deflea and deworm treatments, vet visits and more. Set a "next due" date to get a reminder.</p>`}
   </div>`;
 
-  return chips + profile + eventsCard + weightCard + foodCard;
+  return `<div class="pet-page">${profile}${eventsCard}${weightCard}${foodCard}</div></div></div>`;
 }
+
+const isCutout = (photo) => /^data:image\/png/.test(photo || '');
 
 // series: [{ name, color (null = theme accent with shaded area), points: [{ date, kg }] }]
 // Lists on a cat's page show the newest few; "Show all" expands one list until you switch cats.
@@ -1538,7 +1550,50 @@ ACTIONS.calMonth = (n) => { S.calMonth = shiftMonth(S.calMonth || today().slice(
 ACTIONS.calToday = () => { S.calMonth = today().slice(0, 7); S.calDay = today(); render(); };
 ACTIONS.calDay = (d) => { S.calDay = S.calDay === d ? null : d; render(); };
 
-ACTIONS.pickCat = (id) => { S.catId = id; S.expanded = {}; store.set('catId', id); render(); };
+ACTIONS.pickCat = (id, el) => {
+  const from = S.catId, opening = id !== 'all';
+  if (opening && !currentCatIsPage()) S.overviewScroll = window.scrollY;
+  const go = () => {
+    S.catId = id; S.expanded = {}; store.set('catId', id);
+    render();
+    window.scrollTo(0, opening ? 0 : S.overviewScroll || 0);
+  };
+  petTransition(opening ? el : null, opening ? null : from, go);
+};
+const currentCatIsPage = () => !!$('.pet-page');
+
+// Opening a cat: its card grows into the big photo and the info sheet slides up; going back reverses it.
+// Uses the browser's view transitions (iOS 18+, Chrome); elsewhere a simpler zoom-and-slide.
+function petTransition(card, backTo, go) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!document.startViewTransition || reduce) {
+    if (card && !reduce) S.petAnim = true;
+    go();
+    return;
+  }
+  const name = (el) => {
+    if (!el) return;
+    el.style.viewTransitionName = 'pet-bg';
+    const pic = el.querySelector('.pet-pic img, .pet-pic .pet-initial');
+    if (pic) pic.style.viewTransitionName = 'pet-photo';
+  };
+  name(card);
+  document.documentElement.dataset.vt = card ? 'open' : 'close';
+  const t = document.startViewTransition(() => {
+    go();
+    if (backTo) name($(`.pet-card[data-cat="${backTo}"]`));
+  });
+  t.finished.finally(() => {
+    delete document.documentElement.dataset.vt;
+    document.querySelectorAll('.pet-card, .pet-card *').forEach((x) => { x.style.viewTransitionName = ''; });
+  });
+}
+
+// The big photo shrinks and fades a little as the sheet scrolls over it.
+addEventListener('scroll', () => {
+  const h = $('.pet-hero');
+  if (h) h.style.setProperty('--p', Math.min(1, window.scrollY / h.offsetHeight).toFixed(3));
+}, { passive: true });
 ACTIONS.toggleList = (key) => { S.expanded = { ...S.expanded, [key]: !S.expanded?.[key] }; render(); };
 ACTIONS.toggleReminders = () => { S.showAllReminders = !S.showAllReminders; render(); };
 
