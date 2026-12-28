@@ -1344,23 +1344,106 @@ function weightChart(series) {
   </svg>`;
 }
 
+// ---------- Overview weight: a status card per cat, then all cats on one graph ----------
+// Kittens (under a year) should gain about 10–15 g a day: used for "Expect … today", the shaded fans and "Slow gain".
+const KITTEN_GAIN = [10, 15];
+const isKitten = (c) => !!c.birthday && daysBetween(c.birthday, today()) < 365;
+const kgRange = ([a, b]) => (b < 1 ? `${Math.round(a * 1000)}–${Math.round(b * 1000)} g` : `${a.toFixed(2)}–${b.toFixed(2)} kg`);
+
+function weightStatus(c) {
+  const ws = weightsOf(c.id), last = ws[ws.length - 1], prev = ws[ws.length - 2];
+  if (!last) return null;
+  const kitten = isKitten(c), ago = daysBetween(last.date, today());
+  const gap = prev ? daysBetween(prev.date, last.date) : 0;
+  const rate = gap > 0 ? Math.round(((last.kg - prev.kg) * 1000) / gap) : null; // g a day between the last two weigh-ins
+  return {
+    last, ago, rate, kitten,
+    due: ago >= (kitten ? 7 : 30),
+    slow: kitten && rate !== null && rate < KITTEN_GAIN[0],
+    expect: kitten && ago >= 1 ? KITTEN_GAIN.map((g) => last.kg + (ago * g) / 1000) : null,
+  };
+}
+
+function weightCard(c) {
+  const st = weightStatus(c);
+  if (!st) return '';
+  const days = c.birthday ? daysBetween(c.birthday, today()) : null;
+  const ageText = days === null || days < 0 ? '' : days < 365 ? `~${(days / 7).toFixed(1)} weeks old` : `${age(c.birthday)} old`;
+  const adopted = adoptedOf(c);
+  const withYou = adopted && adopted <= today() ? `day ${daysBetween(adopted, today()) + 1} with you` : '';
+  const [num, unit] = st.last.kg < 1 ? [Math.round(st.last.kg * 1000), 'g'] : [Number(st.last.kg).toFixed(2), 'kg'];
+  const when = st.ago <= 0 ? 'today' : st.ago === 1 ? 'yesterday' : `${st.ago} days ago`;
+  const badges = [st.due && '<span class="badge warn">! Weigh-in due</span>', st.slow && '<span class="badge danger">Slow gain</span>',
+    !st.due && !st.slow && '<span class="badge ok">✓ On track</span>'].filter(Boolean).join('');
+  return `<div class="w-card" role="button" tabindex="0" data-action="pickCat" data-id="${c.id}" aria-label="Open ${esc(c.name)}">
+    <div class="w-top"><div class="grow">
+        <div class="w-name"><i class="w-ring" style="border-color:${catColor(c)}"></i>${esc(c.name)}</div>
+        <div class="meta">${esc([ageText, withYou].filter(Boolean).join(' · '))}</div></div>
+      <div class="w-kg"><strong>${num}</strong><span>${unit}</span><div class="meta w-mono">${when}</div></div></div>
+    <div class="w-bottom">${badges}${st.rate !== null ? `<span class="w-mono">${st.rate >= 0 ? '+' : '−'}${Math.abs(st.rate)} g/day</span>` : ''}
+      ${st.expect ? `<div class="w-mono w-expect">Expect ${kgRange(st.expect)} today</div>` : ''}</div>
+  </div>`;
+}
+
+function weightOverTime(cats) {
+  const t = today();
+  const all = cats.map((c) => ({ cat: c, color: catColor(c), pts: weightsOf(c.id), kitten: isKitten(c) })).filter((x) => x.pts.length);
+  if (!all.length) return '<p class="empty">No weigh-ins yet. Log a weight to see the graph.</p>';
+  const legend = `<div class="w-legend">${all.map((x) => `<button class="w-chip" data-action="toggleCatLine" data-id="${x.cat.id}"
+    aria-pressed="${!S.hiddenCats?.[x.cat.id]}"><i style="background:${x.color}"></i>${esc(x.cat.name)}</button>`).join('')}</div>`;
+  const series = all.filter((x) => !S.hiddenCats?.[x.cat.id]);
+  if (!series.length) return legend + '<p class="empty">Tap a name to show it on the graph.</p>';
+
+  const W = 360, H = 250, P = { l: 46, r: 66, t: 22, b: 26 };
+  const start = series.map((x) => x.pts[0].date).sort()[0];
+  const lastDate = series.map((x) => x.pts[x.pts.length - 1].date).sort().pop();
+  const ref = lastDate > t ? lastDate : t;
+  const end = addDays(ref, Math.max(7, Math.round(Math.max(daysBetween(start, ref), 7) * 0.18)));
+  const total = Math.max(daysBetween(start, end), 1);
+  // Fan: from a kitten's last weigh-in to the right edge, between 10 and 15 g a day of gain.
+  const fans = series.map((x) => {
+    if (!x.kitten) return null;
+    const L = x.pts[x.pts.length - 1], d = daysBetween(L.date, end);
+    return { L, lo: L.kg + (d * KITTEN_GAIN[0]) / 1000, hi: L.kg + (d * KITTEN_GAIN[1]) / 1000 };
+  });
+  const maxV = Math.max(...series.flatMap((x) => x.pts.map((w) => w.kg)), ...fans.filter(Boolean).map((f) => f.hi));
+  const step = maxV <= 1 ? 0.2 : maxV <= 6 ? 0.5 : 1;
+  const top = Math.ceil((maxV * 1.04) / step) * step;
+  const x = (d) => P.l + (daysBetween(start, d) / total) * (W - P.l - P.r);
+  const y = (v) => P.t + (1 - v / top) * (H - P.t - P.b);
+  const kgLabel = (v) => (v < 1 ? `${Math.round(v * 1000)} g` : `${+v.toFixed(2)} kg`);
+  const ticks = [];
+  for (let v = 0; v <= top + 1e-9; v += step) ticks.push(+v.toFixed(2));
+
+  // Name labels at the right edge, nudged apart so they don't overlap.
+  const labels = series.map((s, i) => ({ s, y: y(fans[i] ? (fans[i].lo + fans[i].hi) / 2 : s.pts[s.pts.length - 1].kg) })).sort((a, b) => a.y - b.y);
+  labels.forEach((l, i) => { if (i && l.y - labels[i - 1].y < 15) l.y = labels[i - 1].y + 15; });
+
+  const svg = `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight over time">
+    ${ticks.map((v) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${P.l - 6}" y="${y(v) + 3.5}" text-anchor="end">${kgLabel(v)}</text>`).join('')}
+    ${[0, 0.45, 0.9].map((f, i) => `<text x="${x(addDays(start, Math.round(total * f)))}" y="${H - 6}" text-anchor="${i ? 'middle' : 'start'}">${fmtShort(addDays(start, Math.round(total * f)))}</text>`).join('')}
+    <line class="today" x1="${x(t)}" x2="${x(t)}" y1="${P.t}" y2="${H - P.b}"/><text x="${x(t)}" y="${P.t - 8}" text-anchor="middle">today</text>
+    ${series.map((s, i) => fans[i] ? `<polygon class="fan" style="fill:${s.color}" points="${x(fans[i].L.date)},${y(fans[i].L.kg)} ${x(end)},${y(fans[i].hi)} ${x(end)},${y(fans[i].lo)}"/>`
+      : `<line class="guide" style="stroke:${s.color}" x1="${x(s.pts[s.pts.length - 1].date)}" x2="${x(end)}" y1="${y(s.pts[s.pts.length - 1].kg)}" y2="${y(s.pts[s.pts.length - 1].kg)}"/>`).join('')}
+    ${series.map((s) => `${s.pts.length > 1 ? `<path class="wline" style="stroke:${s.color}" d="${s.pts.map((w, i) => `${i ? 'L' : 'M'}${x(w.date).toFixed(1)},${y(w.kg).toFixed(1)}`).join('')}"/>` : ''}
+      ${s.pts.map((w) => `<circle cx="${x(w.date).toFixed(1)}" cy="${y(w.kg).toFixed(1)}" r="3.6" style="fill:${s.color}"><title>${esc(s.cat.name)} · ${fmtDate(w.date)}: ${fmtKg(w.kg)}</title></circle>`).join('')}`).join('')}
+    ${labels.map((l) => `<circle cx="${W - P.r + 9}" cy="${l.y}" r="4.5" style="fill:${l.s.color}"/><text class="end-lab" x="${W - P.r + 17}" y="${l.y + 4}">${esc(shorten(l.s.cat.name, 9))}</text>`).join('')}
+  </svg>`;
+  return legend + svg + (series.some((s) => s.kitten)
+    ? `<p class="small muted" style="margin:8px 0 0">Shaded fans start at each kitten's last weigh-in and show the healthy range ahead: ${KITTEN_GAIN[0]} to ${KITTEN_GAIN[1]} g a day. A dot below its fan means slow gain.</p>` : '');
+}
+ACTIONS.toggleCatLine = (id) => { S.hiddenCats = { ...S.hiddenCats, [id]: !S.hiddenCats?.[id] }; render(); };
+
 function renderCatsOverview() {
   const cats = S.db.cats.slice().sort((a, b) => a.name.localeCompare(b.name));
-  const series = cats.map((c) => ({ cat: c, name: c.name, color: catColor(c), points: weightsOf(c.id) }));
-  const withWeights = series.filter((s) => s.points.length);
-
-  const chartCard = `<div class="card">
-    <div class="section-head"><h2>⚖️ Weight · all cats</h2><button class="btn primary" data-action="addWeight">＋ Log weight</button></div>
-    ${withWeights.length ? weightChart(withWeights) + `<div class="legend">${withWeights.map((s) => {
-      const lastW = s.points[s.points.length - 1];
-      return `<button class="legend-item" data-action="pickCat" data-id="${s.cat.id}">
-        <i style="background:${s.color}"></i>${esc(s.name)} <strong>${fmtKg(lastW.kg)}</strong></button>`;
-    }).join('')}</div>` : '<p class="empty">No weigh-ins yet. Log a weight to see the graph.</p>'}
+  const chartCard = `<div class="w-cards">${cats.map(weightCard).join('')}</div>
+    <div class="card">
+    <div class="section-head"><h2>Weight over time</h2><button class="btn primary" data-action="addWeight">＋ Log weight</button></div>
+    ${weightOverTime(cats)}
   </div>`;
 
   const nextDue = (catId) => dueList().find((x) => x.e.catId === catId);
   const cards = cats.map((c) => {
-    const ws = weightsOf(c.id), lastW = ws[ws.length - 1], prevW = ws[ws.length - 2];
     const foods = foodLog(c.id), food = foods.find((f) => foodDate(f) <= today());
     const due = nextDue(c.id);
     return `<div class="cat-card" role="button" tabindex="0" data-action="pickCat" data-id="${c.id}" aria-label="Open ${esc(c.name)}">
@@ -1368,7 +1451,6 @@ function renderCatsOverview() {
         <div class="meta">${esc([c.sex, age(c.birthday)].filter(Boolean).join(' · ') || c.breed || '')}</div></div>
         <span class="muted" aria-hidden="true">›</span></div>
       <dl>
-        <div><dt>Weight</dt><dd>${lastW ? `${fmtKg(lastW.kg)} ${prevW ? diffBadge(kgDiff(lastW.kg, prevW.kg)) : ''}<span class="meta"> · ${fmtShort(lastW.date)}</span>` : '<span class="muted">—</span>'}</dd></div>
         <div><dt>Next up</dt><dd>${due ? `${esc(due.label || due.e.type)} ${dueBadge(due.due)}` : '<span class="muted">Nothing scheduled</span>'}</dd></div>
         <div><dt>Food</dt><dd>${food ? `${esc(food.food || 'Food')}<span class="meta"> · since ${fmtShort(foodDate(food))}</span>` : '<span class="muted">—</span>'}</dd></div>
       </dl>
@@ -1406,18 +1488,20 @@ function catCalendar() {
         <div class="meta muted small">${planned ? 'Planned' : `Last ${fmtShort(e.date)}`}${e.notes ? ' · ' + esc(shorten(e.notes, 60)) : ''}</div></div>
         ${sel < t ? dueBadge(sel) : ''}</div>`).join('') : '<p class="small muted" style="margin:0">Nothing scheduled.</p>'}</div>`;
   const dow = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const anim = S.calAnim;
+  S.calAnim = null;
   return `<div class="card cal">
     <div class="month-nav">
       <button class="btn icon" data-action="calMonth" data-id="-1" aria-label="Previous month">‹</button>
       <div class="period-title"><h2>${fmtMonth(month)}</h2></div>
       <button class="btn icon" data-action="calMonth" data-id="1" aria-label="Next month">›</button>
     </div>
-    <div class="cal-grid">${dow.map((d) => `<span class="cal-dow">${d}</span>`).join('')}${cells.join('')}</div>
+    <div class="cal-grid${anim ? ` slide-${anim}` : ''}">${dow.map((d) => `<span class="cal-dow">${d}</span>`).join('')}${cells.join('')}</div>
     ${month !== t.slice(0, 7) ? '<div class="cal-today"><button class="btn ghost small" data-action="calToday">Back to today</button></div>' : ''}
     ${agenda}
   </div>`;
 }
-ACTIONS.calMonth = (n) => { S.calMonth = shiftMonth(S.calMonth || today().slice(0, 7), Number(n)); S.calDay = null; render(); };
+ACTIONS.calMonth = (n) => { S.calMonth = shiftMonth(S.calMonth || today().slice(0, 7), Number(n)); S.calDay = null; S.calAnim = Number(n) > 0 ? 'next' : 'prev'; render(); };
 ACTIONS.calToday = () => { S.calMonth = today().slice(0, 7); S.calDay = today(); render(); };
 ACTIONS.calDay = (d) => { S.calDay = S.calDay === d ? null : d; render(); };
 
@@ -2779,16 +2863,20 @@ ACTIONS.bReset = () => {
   S.budget = budgetSeed(); S.bMonth = null; S.bView = 'month';
   saveBudget(); render(); toast('Budget reset');
 };
-// Swipe left/right on the month view to change month.
-let bSwipe = null;
+// Swipe left/right to change month: on Budget's month view, and on the cats calendar.
+let monthSwipe = null;
 document.addEventListener('touchstart', (e) => {
-  bSwipe = e.target.closest('.b-month') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  const kind = e.target.closest('.b-month') ? 'budget' : e.target.closest('.cal') ? 'cal' : null;
+  monthSwipe = kind ? { kind, x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
 }, { passive: true });
 document.addEventListener('touchend', (e) => {
-  if (!bSwipe) return;
-  const dx = e.changedTouches[0].clientX - bSwipe.x, dy = e.changedTouches[0].clientY - bSwipe.y;
-  bSwipe = null;
-  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) ACTIONS.bMonth(dx < 0 ? 1 : -1);
+  if (!monthSwipe) return;
+  const { kind, x, y } = monthSwipe;
+  const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+  monthSwipe = null;
+  if (Math.abs(dx) < (kind === 'cal' ? 50 : 70) || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (kind === 'budget') ACTIONS.bMonth(dx < 0 ? 1 : -1);
+  else ACTIONS.calMonth(dx < 0 ? 1 : -1);
 });
 
 // ============================================================
