@@ -149,7 +149,8 @@ const SCHEMA = {
   cats: { name: 'str!', breed: 'str', sex: 'str', birthday: 'str', color: 'str', microchip: 'str', notes: 'str', photo: 'str',
     fivFelv: 'str', fivFelvDate: 'str', vaccineStatus: 'str', adopted: 'str' },
   weights: { catId: 'str!', date: 'str!', kg: 'num!', notes: 'str' },
-  feedings: { catId: 'str!', time: 'str!', food: 'str', amount: 'str', notes: 'str' },
+  // Food log: what a cat eats from a date on (older entries were a feeding schedule with a time and no date).
+  feedings: { catId: 'str!', date: 'str', time: 'str', food: 'str', amount: 'str', notes: 'str' },
   events: { catId: 'str!', type: 'str!', date: 'str!', nextDue: 'str', notes: 'str' },
   transactions: { type: 'str!', amount: 'num!', month: 'str!', date: 'str', category: 'str', description: 'str', location: 'str', person: 'str', pocket: 'str', source: 'str' },
   groceries: { name: 'str!', quantity: 'str', note: 'str', addedDate: 'str!', bought: 'bool', boughtDate: 'str', boughtBy: 'str', expiry: 'str' },
@@ -209,7 +210,7 @@ function save(col, id, data, msg) {
 
 function remove(col, id, msg) {
   if (col === 'cats') {
-    // Deleting a cat also deletes its weights, meals and dates.
+    // Deleting a cat also deletes its weights, food log and dates.
     const batch = writeBatch(fdb);
     batch.delete(doc(fdb, 'cats', id));
     for (const c of CAT_CHILDREN) for (const x of S.db[c].filter((x) => x.catId === id)) batch.delete(doc(fdb, c, x.id));
@@ -771,7 +772,7 @@ ACTIONS.signOut = fromMenu(() => signOut(auth));
 // ============================================================
 // Import (Settings → Import cat records)
 // File format: { "format": "our-home-import", "cats": [ { name, sex, birthday, breed, color, microchip, notes,
-//   weights: [{ date, kg, notes }], events: [{ type, date, nextDue, notes }], feedings: [{ time, food, amount, notes }] } ] }
+//   weights: [{ date, kg, notes }], events: [{ type, date, nextDue, notes }], feedings (food log): [{ date, food, amount, notes }] } ] }
 // Cats are matched to existing ones by name; records already in the app are skipped, so importing twice is safe.
 // ============================================================
 function planImport(data) {
@@ -787,7 +788,7 @@ function planImport(data) {
     };
     const weights = child('weights', c.weights, (a, b) => a.date === b.date && Number(a.kg) === b.kg);
     const events = child('events', c.events, (a, b) => a.type === b.type && a.date === b.date);
-    const feedings = child('feedings', c.feedings, (a, b) => a.time === b.time);
+    const feedings = child('feedings', c.feedings, (a, b) => (a.date || a.time) === (b.date || b.time) && (a.food || '') === (b.food || ''));
     // For a cat already in the app, only fill in profile fields that are still empty.
     const fill = existing ? Object.fromEntries(Object.entries(profile).filter(([k, v]) => k !== 'name' && v && !existing[k])) : {};
     return {
@@ -849,7 +850,7 @@ ACTIONS.openImport = fromMenu(() => {
     const parts = (c) => [
       c.weights.length && `${c.weights.length} weight${c.weights.length === 1 ? '' : 's'}`,
       c.events.length && `${c.events.length} date${c.events.length === 1 ? '' : 's'}`,
-      c.feedings.length && `${c.feedings.length} meal${c.feedings.length === 1 ? '' : 's'}`,
+      c.feedings.length && `${c.feedings.length} food entr${c.feedings.length === 1 ? 'y' : 'ies'}`,
     ].filter(Boolean).join(' · ') || 'nothing new';
     preview.innerHTML = `<ul class="list">${plan.map((c) => `<li><div class="grow">
       <div class="title">${esc(c.name)} <span class="badge ${c.existing ? '' : 'ok'}">${c.existing ? 'already in app' : 'new cat'}</span></div>
@@ -896,7 +897,7 @@ function renderHome() {
     ${!S.db.cats.length ? '<p class="empty">No cats yet.</p>'
       : due.length ? due.map(({ e, due: d, planned, label }) => `<div class="reminder clickable" role="button" tabindex="0" data-action="openCat" data-id="${e.catId}">
           ${avatar(catById[e.catId])}
-          <div class="grow"><div><strong>${esc(catById[e.catId].name)}</strong> · ${EVENT_ICONS[e.type] || '📌'} ${esc(label || e.type)}</div>
+          <div class="grow"><div><strong>${esc(catById[e.catId].name)}</strong> · ${eventIcon(e)} ${esc(label || eventLabel(e))}</div>
           <div class="meta muted small">${planned ? 'Planned' : `Last ${fmtShort(e.date)}`}${e.notes ? ' · ' + esc(shorten(e.notes, 60)) : ''}</div></div>
           ${dueBadge(d)}</div>`).join('')
       : '<p class="empty">Nothing scheduled. Add a "next due" date to a vaccine, deworm or vet visit.</p>'}
@@ -948,8 +949,8 @@ function describe(col, x) {
   switch (col) {
     case 'cats': return `${x.name}'s profile`;
     case 'weights': return `${catName(x.catId)}'s weight · ${fmtKg(x.kg)}`;
-    case 'feedings': return `${catName(x.catId)}'s meal at ${x.time}${x.food ? ` (${x.food})` : ''}`;
-    case 'events': return `${catName(x.catId)} · ${x.type} on ${fmtShort(x.date)}`;
+    case 'feedings': return `${catName(x.catId)}'s food · ${x.food || 'food'}${x.date ? ` from ${fmtShort(x.date)}` : ''}`;
+    case 'events': return `${catName(x.catId)} · ${eventLabel(x)} on ${fmtShort(x.date)}`;
     case 'transactions': return `${x.type === 'income' ? 'Income' : 'Spending'} · ${x.description || x.category || ''} ${money(x.amount)}${personOf(x) ? ` (${personOf(x) === S.me ? 'yours' : `${personOf(x)}'s`})` : ''}`;
     case 'groceries': return x.name;
     default: return '';
@@ -988,12 +989,15 @@ ACTIONS.activity = fromMenu(() => {
 // ============================================================
 // Cats
 // ============================================================
-const EVENT_TYPES = ['Vaccination', 'Deworm + flea', 'Deflea', 'Deworm', 'Vet visit', 'Test / lab result', 'Medication',
+const VACCINE_TYPES = ['Vaccination – 1st dose', 'Vaccination – 2nd dose', 'Vaccination – 3rd dose', 'Vaccination – Yearly booster'];
+const EVENT_TYPES = [...VACCINE_TYPES, 'Deworm + flea', 'Deflea', 'Deworm', 'Vet visit', 'Test / lab result', 'Medication',
   'Health note', 'Weigh-in', 'Neuter', 'Grooming', 'Adopted', 'Birthday', 'Other'];
 const EVENT_ICONS = {
-  Vaccination: '💉', 'Deworm + flea': '🛡️', Deflea: '🪲', Deworm: '💊', 'Vet visit': '🩺', 'Test / lab result': '🧪',
+  Vaccination: '💉', ...Object.fromEntries(VACCINE_TYPES.map((t) => [t, '💉'])), 'Deworm + flea': '🛡️', Deflea: '🪲', Deworm: '💊', 'Vet visit': '🩺', 'Test / lab result': '🧪',
   Medication: '💊', 'Health note': '📝', 'Weigh-in': '⚖️', Neuter: '🏥', Grooming: '✂️', Adopted: '🏠', Birthday: '🎂',
 };
+const isVaccine = (e) => /vaccin/i.test(e.type);
+const eventIcon = (e) => EVENT_ICONS[e.type] || (isVaccine(e) ? '💉' : '📌');
 const shorten = (t, n = 70) => (t && t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t || '');
 
 function currentCat() {
@@ -1026,27 +1030,51 @@ const diffBadge = (d) => {
   return `<span class="badge">${d > 0 ? '▲ +' : '▼ −'}${amount}</span>`;
 };
 
-// Everything due, soonest first:
-// - the "next due" date of the latest done event of each (cat, type)
-// - planned events (dated in the future)
+// When a later entry of the same kind is done (2nd dose after the 1st, the next deworm…), the earlier
+// one's "next due" is taken care of: it no longer shows as due or overdue.
+// Kinds: any vaccination counts for every dose; "Deworm + flea" counts as both a deworm and a deflea.
+function kindsOf(e) {
+  if (isVaccine(e)) return ['vaccine'];
+  const kinds = [/deworm/i.test(e.type) && 'deworm', /flea/i.test(e.type) && 'flea'].filter(Boolean);
+  return kinds.length ? kinds : [e.type];
+}
+function followUpOf(e) {
+  const t = today();
+  const later = S.db.events.filter((x) => x.catId === e.catId && x.id !== e.id && x.date <= t
+    && (x.date > e.date || (x.date === e.date && (x.createdAt || '') > (e.createdAt || ''))));
+  let last = null;
+  for (const k of kindsOf(e)) {
+    const hit = later.filter((x) => kindsOf(x).includes(k)).sort((x, y) => x.date.localeCompare(y.date))[0];
+    if (!hit) return null;
+    if (!last || hit.date > last.date) last = hit;
+  }
+  return last;
+}
+// The next-due date an entry sets: its own "next due", or for the latest vaccination the next dose / yearly booster.
+function dueFor(e) {
+  if (e.date > today()) return '';
+  if (isVaccine(e)) {
+    const cat = S.db.cats.find((c) => c.id === e.catId);
+    const vac = cat && vaccinationOf(cat);
+    if (vac?.latest?.id === e.id) return vac.next;
+  }
+  return e.nextDue || '';
+}
+
+// Everything due, soonest first: next-due dates not yet taken care of, and planned entries (dated in the future).
 function dueList() {
   const t = today();
-  const latest = new Map();
-  for (const e of S.db.events) {
-    if (e.date > t) continue;
-    const key = e.catId + '|' + e.type, prev = latest.get(key);
-    if (!prev || e.date > prev.date) latest.set(key, e);
-  }
   const items = [];
-  for (const e of latest.values()) {
-    if (/vaccin/i.test(e.type)) {
-      // Vaccines: next dose, or the yearly booster once fully vaccinated.
-      const cat = S.db.cats.find((c) => c.id === e.catId);
-      const vac = cat && vaccinationOf(cat);
-      if (vac?.next) items.push({ e, due: vac.next, planned: false, label: vac.full ? 'Yearly booster' : e.type });
-    } else if (e.nextDue) items.push({ e, due: e.nextDue, planned: false });
+  for (const e of S.db.events) {
+    if (e.date > t) { items.push({ e, due: e.date, planned: true, label: eventLabel(e) }); continue; }
+    const due = dueFor(e);
+    if (!due || followUpOf(e)) continue;
+    let label = eventLabel(e);
+    const cat = isVaccine(e) && S.db.cats.find((c) => c.id === e.catId);
+    const vac = cat && vaccinationOf(cat);
+    if (vac) label = vac.full ? 'Vaccination – Yearly booster' : `Vaccination – ${vac.nextLabel}`;
+    items.push({ e, due, planned: false, label });
   }
-  for (const e of S.db.events) if (e.date > t) items.push({ e, due: e.date, planned: true });
   return items.sort((a, b) => a.due.localeCompare(b.due));
 }
 const upcomingReminders = () => dueList().filter((x) => daysUntil(x.due) <= 30);
@@ -1071,17 +1099,38 @@ function ordinal(n) { return `${n}${['th', 'st', 'nd', 'rd'][(n % 100 >> 3) ^ 1 
 // (unless a different "next due" date was entered).
 const FULL_DOSES = 3;
 const addYear = (d) => { const x = parseDate(d); x.setFullYear(x.getFullYear() + 1); return toISO(x); };
+// Dose number of each vaccination: from its type (1st / 2nd / 3rd dose, yearly booster = 4). Older entries saved
+// as plain "Vaccination" use "dose N" or "booster" in their notes, or else their place in the order.
+function doseNumbers(catId) {
+  const shots = S.db.events.filter((e) => e.catId === catId && isVaccine(e))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  const doses = new Map();
+  let n = 0;
+  for (const e of shots) {
+    const m = e.type.match(/(\d)(?:st|nd|rd|th) dose/i);
+    const d = m ? +m[1] : /booster/i.test(e.type) || /\bbooster\b/i.test(e.notes || '') ? FULL_DOSES + 1
+      : Number((e.notes || '').match(/\b(?:dose|vaccine)\s*(\d)\b/i)?.[1]) || n + 1;
+    n = Math.max(n, d);
+    doses.set(e.id, d);
+  }
+  return doses;
+}
+const doseType = (d) => VACCINE_TYPES[Math.min(Math.max(d, 1), VACCINE_TYPES.length) - 1];
+// What to call an entry: older plain "Vaccination" entries show which dose they were.
+const eventLabel = (e) => (e.type === 'Vaccination' ? doseType(doseNumbers(e.catId).get(e.id) || 1) : e.type);
+
 function vaccinationOf(cat) {
-  const shots = pastEvents(cat.id).filter((e) => /vaccin/i.test(e.type));
+  const doses = doseNumbers(cat.id);
+  const shots = pastEvents(cat.id).filter(isVaccine);
   const latest = shots[0];
-  // Dose number: "Vaccine 2" / "dose 3" in the notes of the latest shot, or the number of shots, whichever is higher.
-  const n = latest ? Math.max(Number((latest.notes || '').match(/\b(?:dose|vaccine)\s*(\d)\b/i)?.[1]) || 0, shots.length) : 0;
+  const n = Math.max(0, ...shots.map((e) => doses.get(e.id) || 0));
   const full = cat.vaccineStatus ? cat.vaccineStatus === 'Fully vaccinated'
-    : n >= FULL_DOSES || shots.some((e) => /\b(final|fully|complete[d]?|booster)\b/i.test(e.notes || ''));
+    : n >= FULL_DOSES || shots.some((e) => /\b(final|fully|complete[d]?)\b/i.test(e.notes || ''));
   if (!latest && !cat.vaccineStatus) return null;
   const next = latest ? (latest.nextDue || (full ? addYear(latest.date) : '')) : '';
   const status = cat.vaccineStatus || (full ? 'Fully vaccinated' : `${ordinal(n)} dose done`);
-  return { status, latest, next, full, nextLabel: full ? 'Yearly booster' : 'Next dose' };
+  return { status, latest, next, full, n, nextLabel: full ? 'Yearly booster' : `${ordinal(Math.min(n + 1, FULL_DOSES))} dose`,
+    nextType: full ? VACCINE_TYPES[VACCINE_TYPES.length - 1] : doseType(n + 1) };
 }
 
 // Latest deworm / deflea, counting "Deworm + flea" for both.
@@ -1163,14 +1212,14 @@ function renderCats() {
   const cat = currentCat();
   const chips = `<div class="chips">
     ${cats.length ? `<button class="chip" data-action="pickCat" data-id="all" aria-pressed="${S.catId === 'all'}">
-      <span class="avatar all" aria-hidden="true">🐾</span>All cats</button>` : ''}
+      <span class="avatar all" aria-hidden="true">🐾</span>Overview</button>` : ''}
     ${cats.map((c) => `<button class="chip" data-action="pickCat" data-id="${c.id}" aria-pressed="${c.id === cat?.id}">
       ${avatar(c)}${esc(c.name)}</button>`).join('')}
     <button class="chip add" data-action="addCat">＋ Add cat</button></div>`;
 
   if (!cats.length) {
     return chips + `<div class="card empty"><p style="font-size:2.5rem;margin:0">🐾</p>
-      <p>No cats yet. Add your first cat to start tracking weight, feeding and vet dates.</p>
+      <p>No cats yet. Add your first cat to start tracking weight, food and vet dates.</p>
       <button class="btn primary" data-action="addCat">Add a cat</button></div>`;
   }
 
@@ -1179,17 +1228,17 @@ function renderCats() {
   const remindersHtml = reminders.length ? `<div class="card">
       <div class="section-head"><h2>⏰ Coming up</h2></div>
       ${reminders.filter((r) => catById[r.e.catId]).slice(0, S.showAllReminders ? undefined : 5).map(({ e, due, planned, label }) => `<div class="reminder">${avatar(catById[e.catId])}
-        <div class="grow"><div><strong>${esc(catById[e.catId].name)}</strong> · ${esc(label || e.type)}</div>
+        <div class="grow"><div><strong>${esc(catById[e.catId].name)}</strong> · ${esc(label || eventLabel(e))}</div>
         <div class="meta muted small">${planned ? 'Planned' : `Last ${fmtShort(e.date)}`}${e.notes ? ' · ' + esc(shorten(e.notes)) : ''}</div></div>
         ${dueBadge(due)}</div>`).join('')}
       ${reminders.length > 5 ? `<button class="btn ghost" data-action="toggleReminders">${S.showAllReminders ? 'Show less' : `Show all ${reminders.length}`}</button>` : ''}
     </div>` : '';
 
-  if (!cat) return chips + remindersHtml + renderCatsOverview();
+  if (!cat) return chips + catCalendar() + remindersHtml + renderCatsOverview();
 
   const weights = weightsOf(cat.id);
   const latestW = weights[weights.length - 1];
-  const feedings = S.db.feedings.filter((f) => f.catId === cat.id).sort((a, b) => a.time.localeCompare(b.time));
+  const foods = foodLog(cat.id);
   const events = S.db.events.filter((e) => e.catId === cat.id).sort((a, b) => b.date.localeCompare(a.date));
 
   const facts = [
@@ -1222,27 +1271,45 @@ function renderCats() {
     : `<p class="empty">No weigh-ins yet.</p>`}
   </div>`;
 
-  const feedingCard = `<div class="card">
-    <div class="section-head"><h2>🍽️ Feeding schedule</h2><button class="btn primary" data-action="addFeeding">＋ Add meal</button></div>
-    ${feedings.length ? `<ul class="list">${feedings.map((f) => `<li class="clickable" data-action="editFeeding" data-id="${f.id}">
-      <span class="time-pill">${esc(f.time)}</span>
-      <div class="grow"><div class="title">${esc(f.food || 'Meal')}${f.amount ? ` <span class="muted">· ${esc(f.amount)}</span>` : ''}</div>
-      ${f.notes ? `<div class="meta">${esc(f.notes)}</div>` : ''}<div class="meta">${byline(f)}</div></div></li>`).join('')}</ul>`
-    : `<p class="empty">No meals scheduled.</p>`}
+  // Food log: newest first; each entry runs until the next change.
+  const nowFood = foods.find((f) => foodDate(f) <= today());
+  const foodCard = `<div class="card">
+    <div class="section-head"><h2>🍽️ Food</h2><button class="btn primary" data-action="addFood">＋ Add food</button></div>
+    ${foods.length ? `<ul class="list">${foods.map((f, i) => {
+      const from = foodDate(f), newer = foods[i - 1], older = foods[i + 1];
+      const until = newer ? foodDate(newer) : null;
+      const span = from > today() ? `Starts ${fmtDate(from)}`
+        : f === nowFood ? (from === today() ? 'Started today' : `Since ${fmtDate(from)} · ${plural(daysBetween(from, today()), 'day')}`)
+        : `${fmtShort(from)} – ${fmtShort(until)} · ${plural(daysBetween(from, until), 'day')}`;
+      return `<li class="clickable" data-action="editFood" data-id="${f.id}">
+        <span class="food-date"><strong>${parseDate(from).getDate()}</strong>${parseDate(from).toLocaleDateString(undefined, { month: 'short' })}<small>${from.slice(0, 4)}</small></span>
+        <div class="grow"><div class="title">${esc(f.food || 'Food')}${f.amount ? ` <span class="muted">· ${esc(f.amount)}</span>` : ''}
+          ${f === nowFood ? '<span class="badge ok">Now</span>' : from > today() ? '<span class="badge">Planned</span>' : ''}</div>
+        <div class="meta">${span}</div>
+        ${older && (older.food || '') !== (f.food || '') ? `<div class="meta">Changed from ${esc(older.food || 'food')}</div>` : ''}
+        ${f.notes ? `<div class="meta">${esc(f.notes)}</div>` : ''}
+        ${!f.date && f.time ? `<div class="meta">From the old feeding schedule (${esc(f.time)}). Tap to set its date.</div>` : ''}
+        <div class="meta">${byline(f)}</div></div></li>`;
+    }).join('')}</ul>`
+    : `<p class="empty">Note the food you give and from which date. Add a new entry whenever the food changes, so you can see what was given when.</p>`}
   </div>`;
 
   const eventsCard = `<div class="card">
     <div class="section-head"><h2>📅 Important dates</h2><button class="btn primary" data-action="addEvent">＋ Add</button></div>
-    ${events.length ? `<ul class="list">${events.map((e) => `<li class="clickable" data-action="editEvent" data-id="${e.id}">
-      <span style="font-size:1.4rem" aria-hidden="true">${EVENT_ICONS[e.type] || '📌'}</span>
-      <div class="grow"><div class="title">${esc(e.type)}</div>
-      <div class="meta">${e.date > today() ? `Planned for ${fmtDate(e.date)}` : fmtDate(e.date)}${e.nextDue ? ` · next ${fmtDate(e.nextDue)}` : ''}${e.notes ? ' · ' + esc(e.notes) : ''}</div>
+    ${events.length ? `<ul class="list">${events.map((e) => {
+      const due = dueFor(e), done = due && followUpOf(e);
+      return `<li class="clickable" data-action="editEvent" data-id="${e.id}">
+      <span style="font-size:1.4rem" aria-hidden="true">${eventIcon(e)}</span>
+      <div class="grow"><div class="title">${esc(eventLabel(e))}</div>
+      <div class="meta">${e.date > today() ? `Planned for ${fmtDate(e.date)}` : fmtDate(e.date)}${due ? ` · next ${fmtDate(due)}` : ''}${e.notes ? ' · ' + esc(e.notes) : ''}</div>
+      ${done ? `<div class="meta">Next one done: ${esc(eventLabel(done))} on ${fmtShort(done.date)}</div>` : ''}
       <div class="meta">${byline(e)}</div></div>
-      ${e.date > today() ? dueBadge(e.date) : e.nextDue ? dueBadge(e.nextDue) : ''}</li>`).join('')}</ul>`
+      ${e.date > today() ? dueBadge(e.date) : done ? '<span class="badge ok">✓ Done</span>' : due ? dueBadge(due) : ''}</li>`;
+    }).join('')}</ul>`
     : `<p class="empty">Record vaccines, deflea and deworm treatments, vet visits and more. Set a "next due" date to get a reminder.</p>`}
   </div>`;
 
-  return chips + profile + eventsCard + weightCard + feedingCard;
+  return chips + profile + eventsCard + weightCard + foodCard;
 }
 
 // series: [{ name, color (null = theme accent with shaded area), points: [{ date, kg }] }]
@@ -1299,10 +1366,10 @@ function renderCatsOverview() {
   const nextDue = (catId) => dueList().find((x) => x.e.catId === catId);
   const cards = cats.map((c) => {
     const ws = weightsOf(c.id), lastW = ws[ws.length - 1], prevW = ws[ws.length - 2];
-    const meals = S.db.feedings.filter((f) => f.catId === c.id).sort((a, b) => a.time.localeCompare(b.time));
+    const foods = foodLog(c.id), food = foods.find((f) => foodDate(f) <= today());
     const due = nextDue(c.id);
     // Most recent change to anything about this cat.
-    const related = [c, ...ws, ...meals, ...S.db.events.filter((e) => e.catId === c.id)];
+    const related = [c, ...ws, ...foods, ...S.db.events.filter((e) => e.catId === c.id)];
     const latest = related.reduce((a, b) => ((b.updatedAt || '') > (a.updatedAt || '') ? b : a), c);
     return `<div class="cat-card" role="button" tabindex="0" data-action="pickCat" data-id="${c.id}" aria-label="Open ${esc(c.name)}">
       <div class="row">${avatar(c)}<div class="grow"><div class="title">${esc(c.name)}</div>
@@ -1311,7 +1378,7 @@ function renderCatsOverview() {
       <dl>
         <div><dt>Weight</dt><dd>${lastW ? `${fmtKg(lastW.kg)} ${prevW ? diffBadge(kgDiff(lastW.kg, prevW.kg)) : ''}<span class="meta"> · ${fmtShort(lastW.date)}</span>` : '<span class="muted">—</span>'}</dd></div>
         <div><dt>Next up</dt><dd>${due ? `${esc(due.label || due.e.type)} ${dueBadge(due.due)}` : '<span class="muted">Nothing scheduled</span>'}</dd></div>
-        <div><dt>Meals</dt><dd>${meals.length ? meals.map((m) => esc(m.time)).join(', ') : '<span class="muted">—</span>'}</dd></div>
+        <div><dt>Food</dt><dd>${food ? `${esc(food.food || 'Food')}<span class="meta"> · since ${fmtShort(foodDate(food))}</span>` : '<span class="muted">—</span>'}</dd></div>
       </dl>
       <div class="small">${byline(latest)}</div>
     </div>`;
@@ -1320,6 +1387,48 @@ function renderCatsOverview() {
   return chartCard + `<div class="cat-grid">${cards}</div>`;
 }
 
+
+// ---------- Overview calendar: a month, with every day that has something scheduled highlighted ----------
+// Scheduled = next-due dates still open (overdue ones too) and planned entries.
+function catCalendar() {
+  const t = today(), month = S.calMonth || t.slice(0, 7);
+  const catById = Object.fromEntries(S.db.cats.map((c) => [c.id, c]));
+  const by = {};
+  for (const r of dueList()) if (catById[r.e.catId]) (by[r.due] ||= []).push({ ...r, cat: catById[r.e.catId] });
+  const first = parseDate(`${month}-01`);
+  const lead = (first.getDay() + 6) % 7; // weeks start on Monday
+  const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push('<span></span>');
+  for (let d = 1; d <= days; d++) {
+    const date = `${month}-${pad(d)}`, items = by[date] || [];
+    const cls = ['cal-day', items.length && 'has', items.length && date < t && 'overdue', date === t && 'today'].filter(Boolean).join(' ');
+    cells.push(`<button class="${cls}" data-action="calDay" data-id="${date}" aria-pressed="${S.calDay === date}"
+      aria-label="${fmtDate(date)}${items.length ? `: ${items.length} scheduled` : ''}">${d}</button>`);
+  }
+  const sel = S.calDay && S.calDay.startsWith(month) ? S.calDay : null;
+  const list = sel ? (by[sel] || []) : [];
+  const agenda = !sel ? `<p class="small muted cal-hint">Tap a highlighted day to see what's on.</p>`
+    : `<div class="cal-agenda"><h3>${parseDate(sel).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+      ${list.length ? list.map(({ e, cat, planned, label }) => `<div class="reminder clickable" role="button" tabindex="0" data-action="pickCat" data-id="${cat.id}">
+        ${avatar(cat)}<div class="grow"><div><strong>${esc(cat.name)}</strong> · ${eventIcon(e)} ${esc(label)}</div>
+        <div class="meta muted small">${planned ? 'Planned' : `Last ${fmtShort(e.date)}`}${e.notes ? ' · ' + esc(shorten(e.notes, 60)) : ''}</div></div>
+        ${sel < t ? dueBadge(sel) : ''}</div>`).join('') : '<p class="small muted" style="margin:0">Nothing scheduled.</p>'}</div>`;
+  const dow = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  return `<div class="card cal">
+    <div class="month-nav">
+      <button class="btn icon" data-action="calMonth" data-id="-1" aria-label="Previous month">‹</button>
+      <div class="period-title"><h2>${fmtMonth(month)}</h2></div>
+      <button class="btn icon" data-action="calMonth" data-id="1" aria-label="Next month">›</button>
+    </div>
+    <div class="cal-grid">${dow.map((d) => `<span class="cal-dow">${d}</span>`).join('')}${cells.join('')}</div>
+    ${month !== t.slice(0, 7) ? '<div class="cal-today"><button class="btn ghost small" data-action="calToday">Back to today</button></div>' : ''}
+    ${agenda}
+  </div>`;
+}
+ACTIONS.calMonth = (n) => { S.calMonth = shiftMonth(S.calMonth || today().slice(0, 7), Number(n)); S.calDay = null; render(); };
+ACTIONS.calToday = () => { S.calMonth = today().slice(0, 7); S.calDay = today(); render(); };
+ACTIONS.calDay = (d) => { S.calDay = S.calDay === d ? null : d; render(); };
 
 ACTIONS.pickCat = (id) => { S.catId = id; store.set('catId', id); render(); };
 ACTIONS.toggleWeights = () => { S.showAllWeights = !S.showAllWeights; render(); };
@@ -1380,32 +1489,43 @@ function weightForm(w) {
 ACTIONS.addWeight = () => weightForm(null);
 ACTIONS.editWeight = (id) => weightForm(S.db.weights.find((x) => x.id === id));
 
-function feedingForm(f) {
+// Food log entries: what's given from a date on. Older feeding-schedule entries have no date: use when they were added.
+const foodDate = (f) => f.date || (f.createdAt || '').slice(0, 10) || today();
+const foodLog = (catId) => S.db.feedings.filter((f) => f.catId === catId)
+  .sort((a, b) => foodDate(b).localeCompare(foodDate(a)) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+const daysBetween = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function foodForm(f) {
+  const cat = f ? S.db.cats.find((c) => c.id === f.catId) : currentCat();
   const foods = [...new Set(S.db.feedings.map((x) => x.food).filter(Boolean))];
   openForm({
-    title: f ? 'Edit meal' : `Add meal — ${currentCat().name}`,
-    meta: history(f),
+    title: f ? 'Edit food' : `Food — ${cat?.name || ''}`,
+    meta: f ? history(f) : '<p class="small muted" style="margin:-6px 0 14px">Add an entry each time the food changes, from the day it changed.</p>',
     fields: [
-      { name: 'time', label: 'Time', type: 'time', required: true, value: f?.time || '08:00' },
-      { name: 'food', label: 'Food', value: f?.food, placeholder: 'e.g. Wet food (chicken)', suggestions: foods },
-      { name: 'amount', label: 'Amount', value: f?.amount, placeholder: 'e.g. 1 pouch, 40 g' },
-      { name: 'notes', label: 'Notes', value: f?.notes },
+      { name: 'date', label: 'From', type: 'date', required: true, value: f ? foodDate(f) : today() },
+      { name: 'food', label: 'Food', required: true, value: f?.food, placeholder: 'e.g. Royal Canin Kitten (dry) + Whiskas pouch', suggestions: foods },
+      { name: 'amount', label: 'How much (optional)', value: f?.amount, placeholder: 'e.g. 40 g dry + 1 pouch a day' },
+      { name: 'notes', label: 'Notes (optional)', value: f?.notes, placeholder: 'e.g. Why it changed, how they like it' },
     ],
     onSubmit: (v) => f ? save('feedings', f.id, v, 'Saved')
-      : save('feedings', null, { ...v, catId: S.catId }, 'Meal added'),
+      : save('feedings', null, { ...v, catId: cat.id }, 'Food added'),
     onDelete: f ? () => remove('feedings', f.id, 'Deleted') : null,
   });
 }
-ACTIONS.addFeeding = () => feedingForm(null);
-ACTIONS.editFeeding = (id) => feedingForm(S.db.feedings.find((x) => x.id === id));
+ACTIONS.addFood = () => foodForm(null);
+ACTIONS.editFood = (id) => foodForm(S.db.feedings.find((x) => x.id === id));
 
 function eventForm(ev) {
-  const types = ev && !EVENT_TYPES.includes(ev.type) ? [...EVENT_TYPES, ev.type] : EVENT_TYPES;
+  const types = ev && ev.type !== 'Vaccination' && !EVENT_TYPES.includes(ev.type) ? [...EVENT_TYPES, ev.type] : EVENT_TYPES;
+  const cat = currentCat();
+  // New entries start on the cat's next vaccine dose; older plain "Vaccination" entries open on the dose they were.
+  const type = ev ? eventLabel(ev) : (cat && vaccinationOf(cat)?.nextType) || VACCINE_TYPES[0];
   openForm({
     title: ev ? 'Edit date' : `Add important date — ${currentCat().name}`,
     meta: history(ev),
     fields: [
-      { name: 'type', label: 'What', type: 'select', options: types, required: true, value: ev?.type || 'Vaccination' },
+      { name: 'type', label: 'What', type: 'select', options: types, required: true, value: type },
       { name: 'date', label: 'Date (done, or planned)', type: 'date', required: true, value: ev?.date || today() },
       { name: 'nextDue', label: 'Next due (optional)', type: 'date', clearable: true, value: ev?.nextDue },
       { name: 'notes', label: 'Notes', value: ev?.notes, placeholder: 'e.g. Brand, vet clinic, batch no.' },

@@ -629,3 +629,31 @@ body.nav-open { overflow: hidden; }
 
 /* ---------- Amount fields (cash-register style) ---------- */
 .money-input { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+/* ---------- Cats: overview calendar ---------- */
+.cal .month-nav { margin-bottom: 10px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.cal-dow { font-size: .72rem; font-weight: 700; color: var(--muted); padding: 2px 0 6px; }
+.cal-day {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: var(--text);
+  font: inherit; font-size: .95rem; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 800; color: var(--accent); }
+.cal-day.has { background: var(--accent); color: #fff; font-weight: 800; }
+.cal-day.has.overdue { background: var(--danger); }
+.cal-day.has.today { box-shadow: inset 0 0 0 2px var(--surface), 0 0 0 2px var(--accent); }
+.cal-day[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (prefers-color-scheme: dark) { .cal-day.has { color: #0f1a17; } }
+.cal-today { text-align: center; margin-top: 8px; }
+.cal-hint { text-align: center; margin: 12px 0 0; }
+.cal-agenda { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.cal-agenda h3 { margin: 0 0 6px; font-size: .95rem; }
+
+/* ---------- Cats: food log ---------- */
+.food-date {
+  flex-shrink: 0; width: 46px; display: flex; flex-direction: column; align-items: center; line-height: 1.1;
+  padding: 6px 0; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 700;
+}
+.food-date strong { font-size: 1.15rem; }
+.food-date small { font-size: .65rem; font-weight: 600; opacity: .8; }

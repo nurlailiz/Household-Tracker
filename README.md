@@ -12,7 +12,7 @@ The first screen: an overview of everything.
 - **💸 This budget period:** each person's income, spending and what's left. Tap a person to open their Spending tab.
 - **🛒 To buy:** the shopping list, which you can tick off right there, plus anything **⚠️ expiring soon**.
 
-**Who changed what:** every cat record, weight, meal, date, income, spending and grocery item shows who added it or last updated it, and when (for example *Updated by Husband · 5m ago*). Edit forms show the full history. **⚙️ → Recent activity** lists recent changes from both of you across all modules.
+**Who changed what:** every cat record, weight, food entry, date, income, spending and grocery item shows who added it or last updated it, and when (for example *Updated by Husband · 5m ago*). Edit forms show the full history. **⚙️ → Recent activity** lists recent changes from both of you across all modules.
 
 ### ⚙️ Settings menu
 The ⚙️ button (top right) opens a menu: **Household**, **Currency**, **Recent activity**, **Refresh app**, **Import records** and **Sign out**. The header greets whoever is signed in ("Good morning / afternoon / evening, …").
@@ -26,12 +26,12 @@ The ⚙️ button (top right) opens a menu: **Household**, **Currency**, **Recen
 - **Profiles** for multiple cats: photo, breed, sex, birthday (age worked out for you), **adopted date**, colour, microchip and notes
 - **🩺 Health** on each profile:
   - **FIV/FeLV** result and test date (a profile field; edit it with **Edit**)
-  - **Vaccination** status: *1st dose done*, *2nd dose done*, then *Fully vaccinated* after **3 doses**, worked out from the Vaccination entries in Important dates (the number of shots, or "dose 3" / *final* / *booster* in a note). Before that it shows the next dose date; once fully vaccinated it shows the **yearly booster**, a year after the last shot unless you entered a different next-due date. The booster also appears in Coming up and on Home. You can set the status by hand in **Edit**.
+  - **Vaccination** status: *1st dose done*, *2nd dose done*, then *Fully vaccinated* after **3 doses** (or a yearly booster), worked out from the vaccination entries in Important dates. Before that it shows the next dose date; once fully vaccinated it shows the **yearly booster**, a year after the last shot unless you entered a different next-due date. The booster also appears in Coming up and on Home. You can set the status by hand in **Edit**.
   - **Last deworm** and **last deflea**, with next due dates, taken from Important dates (*Deworm + flea* counts for both).
-- **All cats overview**: one combined weight graph (one coloured line per cat) and a card for each cat with latest weight, next due date and meal times
+- **🐾 Overview** (first chip): a **calendar** of the month at the top, where every day with something scheduled (a next-due date or a planned visit) is highlighted, red if it's overdue. Tap a highlighted day to see what's on; ‹ › changes month. Below it: Coming up, one combined weight graph (one coloured line per cat) and a card for each cat with latest weight, next due date and current food
 - **Weight log** with a graph for each cat and the change since the last weigh-in
-- **Feeding schedule** ordered by time
-- **Important dates** (vaccination, deflea, deworm, vet visit…). Add a *next due* date and it appears under **Coming up** in the **All cats** overview 30 days before. It turns amber 14 days out and red when overdue.
+- **🍽️ Food**: a log of what each cat eats and from which date. Add an entry whenever the food changes; the newest is marked *Now*, and each one shows how long it was given and what it changed from. Entries from the old feeding schedule show up with the date they were added; tap one to set its real date.
+- **Important dates** (vaccination 1st / 2nd / 3rd dose or yearly booster, deflea, deworm, vet visit…). A new entry starts on the cat's next vaccine dose. Add a *next due* date and it appears under **Coming up** in the **Overview** 30 days before, and on the calendar. It turns amber 14 days out and red when overdue. Once the next one is done (the 2nd dose after the 1st, the next deworm…), the earlier entry shows **✓ Done** instead of overdue. Older entries saved as plain *Vaccination* are shown as the dose they were.
 
 **Importing records:** ⚙️ → **📥 Import records** takes an import file (`.json`), shows a preview, then saves it under your name. Cats are matched by name, and anything already in the app is skipped, so importing the same file twice is safe. Keep import files out of this repo, because it's public.
 
