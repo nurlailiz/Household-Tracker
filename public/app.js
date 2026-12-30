@@ -334,12 +334,15 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, onDelete, del
         placeholder="${esc(f.placeholder || '')}" autocomplete="off">`;
       if (f.suggestions) input += `<datalist id="${id}_list">${f.suggestions.map((s) => `<option value="${esc(s)}">`).join('')}</datalist>`;
     }
+    // quick: earlier answers shown as tappable chips under the field (tap one to fill it in).
+    const quick = f.quick?.length ? `<div class="quick-chips" role="group" aria-label="Earlier ${esc(f.label.toLowerCase())}">${f.quick.map((q) =>
+      `<button type="button" class="filter-chip" data-quick="${id}" data-val="${esc(q)}" aria-pressed="${q === v}">${esc(q)}</button>`).join('')}</div>` : '';
     // Optional dates get a Clear button: iPhone date pickers have no way to empty a date once it's set.
     if (f.clearable) {
       return `<div class="field"><label for="${id}"><span>${esc(f.label)}</span></label>
         <div class="clear-wrap">${input}<button type="button" class="btn clear-btn" data-clear="${id}" aria-label="Clear ${esc(f.label)}" ${v ? '' : 'hidden'}>Clear</button></div></div>`;
     }
-    return `<label class="field" for="${id}"><span>${esc(f.label)}${f.required ? ' *' : ''}</span>${input}</label>`;
+    return `<label class="field${quick ? ' has-quick' : ''}" for="${id}"><span>${esc(f.label)}${f.required ? ' *' : ''}</span>${input}</label>${quick}`;
   };
 
   modal.innerHTML = `<form method="dialog" novalidate>
@@ -368,6 +371,13 @@ function openForm({ title, fields, submitLabel = 'Save', onSubmit, onDelete, del
   });
 
   modal.querySelectorAll('[data-money]').forEach(wireMoney);
+
+  modal.querySelectorAll('.quick-chips').forEach((row) => {
+    const inp = $(`#${row.querySelector('[data-quick]').dataset.quick}`, modal);
+    const sync = () => row.querySelectorAll('[data-quick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.val === inp.value.trim())));
+    inp.addEventListener('input', sync);
+    row.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.val; sync(); }));
+  });
 
   const photoInput = $('#photoInput', modal);
   if (photoInput) {
@@ -2776,6 +2786,16 @@ ACTIONS.hProfile = () => {
   });
 };
 
+// Notes you've typed on any health reading, so the same note (e.g. the clinic or lab) is one tap away on the next one.
+// Notes from readings on the same date come first (e.g. cholesterol and uric acid from one lab report), then the most recent.
+function healthNotes(date, skipId) {
+  const seen = new Map();
+  const rs = (S.health?.readings || []).filter((x) => x.id !== skipId && String(x.notes || '').trim())
+    .sort((a, b) => (b.date === date) - (a.date === date) || b.date.localeCompare(a.date) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+  for (const x of rs) { const n = x.notes.trim(), k = n.toLowerCase(); if (!seen.has(k)) seen.set(k, n); }
+  return [...seen.values()];
+}
+
 function healthForm(kind, r) {
   const t = today(), now = new Date().toTimeString().slice(0, 5);
   const num = (v, label, lo, hi, hint) => {
@@ -2785,7 +2805,9 @@ function healthForm(kind, r) {
     return n;
   };
   const common = [{ name: 'date', label: 'Date', type: 'date', required: true, value: r?.date || t }];
-  const notes = { name: 'notes', label: 'Notes', value: r?.notes || '', placeholder: kind === 'weight' ? 'e.g. morning, after breakfast' : 'e.g. clinic, lab name' };
+  const used = healthNotes(r?.date || t, r?.id);
+  const notes = { name: 'notes', label: 'Notes', value: r?.notes || '', placeholder: kind === 'weight' ? 'e.g. morning, after breakfast' : 'e.g. clinic, lab name',
+    quick: used.slice(0, 8), suggestions: used };
   const specs = {
     weight: {
       title: r ? 'Edit weight' : 'Log weight',
@@ -2838,6 +2860,14 @@ function healthForm(kind, r) {
     },
     onDelete: r ? () => { S.health.readings = S.health.readings.filter((x) => x.id !== r.id); saveHealth(); render(); toast('Deleted'); } : null,
     deleteLabel: 'Delete reading',
+  });
+  // Changing the date brings that day's notes to the front.
+  const dateInp = $('#modal #f_date'), row = $('#modal .quick-chips');
+  if (dateInp && row) dateInp.addEventListener('change', () => {
+    for (const n of healthNotes(dateInp.value, r?.id).reverse()) {
+      const chip = [...row.children].find((c) => c.dataset.val === n);
+      if (chip) row.prepend(chip);
+    }
   });
 }
 

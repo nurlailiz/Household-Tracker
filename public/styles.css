@@ -896,3 +896,9 @@ html[data-vt="close"]::view-transition-old(pet-sheet) { animation: pet-down .3s 
 .h-pick-btn span { font-size: 1.8rem; }
 .h-pick-btn:active { transform: scale(.97); }
 button.link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Earlier answers under a field (e.g. health notes): tap one to fill it in. */
+label.field.has-quick { margin-bottom: 6px; }
+.quick-chips { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 4px; margin: 0 0 12px; scrollbar-width: none; }
+.quick-chips::-webkit-scrollbar { display: none; }
+.quick-chips .filter-chip { flex-shrink: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

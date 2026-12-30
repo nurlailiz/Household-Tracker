@@ -15,6 +15,7 @@ The first screen: your own health tracker. **Only you can see your readings.** Y
 - **🧪 Uric acid (µmol/L).**
 - **Reference range** under each graph, with your latest reading marked **You**. HDL and uric acid ranges differ for women and men: set yours in **Height & sex** (it defaults from your household role).
 - If you type a number in mg/dL by mistake, the app tells you how to convert it (glucose ÷ 18, cholesterol ÷ 38.7, uric acid × 59.5).
+- **Notes are remembered:** a note you type on any reading (e.g. the clinic or lab, "10hr fast") shows up as a chip under Notes on every other reading, so you can tap it instead of typing it again. Notes from readings on the same date come first, handy when adding several results from one lab report.
 - Tap any reading in History to edit or delete it. ＋ adds a reading.
 
 | Measure | Normal / healthy | Borderline | High |
