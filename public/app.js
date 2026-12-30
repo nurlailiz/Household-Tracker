@@ -129,7 +129,7 @@ const displayName = (user) => {
 const S = {
   me: null,
   db: null,
-  tab: store.get('tab', 'home'),
+  tab: ((t) => (t === 'home' ? 'health' : t))(store.get('tab', 'health')),
   moneyWho: store.get('moneyWho', 'me'),
   catId: store.get('catId', null),
   periodOffset: 0, // Money: 0 = current budget period, -1 = the one before, …
@@ -503,7 +503,7 @@ function renderLogin(message = '') {
 // Shell
 // ============================================================
 const TABS = [
-  { id: 'home', label: 'Home', ico: '🏠' },
+  { id: 'health', label: 'Health', ico: '❤️' },
   { id: 'cats', label: 'Cats', ico: '🐱' },
   { id: 'money', label: 'Spending', ico: '💸' },
   { id: 'budget', label: 'Budget', ico: '📒' },
@@ -553,7 +553,7 @@ function render() {
   const scroll = window.scrollY;
   const active = document.activeElement?.closest('#groceryAdd') ? document.activeElement.name : null;
   const draft = $('#groceryAdd') ? Object.fromEntries(new FormData($('#groceryAdd')).entries()) : null;
-  const body = { home: renderHome, cats: renderCats, money: renderMoney, budget: renderBudget, grocery: renderGrocery }[S.tab] || renderHome;
+  const body = { health: renderHealth, cats: renderCats, money: renderMoney, budget: renderBudget, grocery: renderGrocery }[S.tab] || renderHealth;
   $('#app').innerHTML = `
     <header class="topbar">
       <h1><img src="./icon.svg" alt=""><span class="greeting-wrap"><span class="greeting">${greeting()}, ${esc(S.me)}</span>
@@ -902,53 +902,6 @@ ACTIONS.openImport = fromMenu(() => {
 // ============================================================
 // Home: the overview of everything
 // ============================================================
-function renderHome() {
-  const catById = Object.fromEntries(S.db.cats.map((c) => [c.id, c]));
-  const due = dueList().filter((x) => catById[x.e.catId]).slice(0, 5);
-  const toBuy = S.db.groceries.filter((g) => !g.bought)
-    .sort((a, b) => b.addedDate.localeCompare(a.addedDate) || (b.createdAt || '').localeCompare(a.createdAt || ''));
-  const expiring = expiringSoon();
-  const more = (tab) => `<button class="btn ghost small" data-tab="${tab}">See all ›</button>`;
-
-  const catsCard = `<div class="card">
-    <div class="section-head"><h2>🐾 Cats · next up</h2>${more('cats')}</div>
-    ${!S.db.cats.length ? '<p class="empty">No cats yet.</p>'
-      : due.length ? due.map(({ e, due: d, planned, label }) => `<div class="reminder clickable" role="button" tabindex="0" data-action="openCat" data-id="${e.catId}">
-          ${avatar(catById[e.catId])}
-          <div class="grow"><div><strong>${esc(catById[e.catId].name)}</strong> · ${eventIcon(e)} ${esc(label || eventLabel(e))}</div>
-          <div class="meta muted small">${planned ? 'Planned' : `Last ${fmtShort(e.date)}`}${e.notes ? ' · ' + esc(shorten(e.notes, 60)) : ''}</div></div>
-          ${dueBadge(d)}</div>`).join('')
-      : '<p class="empty">Nothing scheduled. Add a "next due" date to a vaccine, deworm or vet visit.</p>'}
-  </div>`;
-
-  const moneyCard = `<div class="card">
-    <div class="section-head"><h2>💸 This budget period</h2>${more('money')}</div>
-    ${people().map((p) => personBalance(p, 0)).join('')}
-  </div>`;
-
-  const expiringCard = expiring.length ? `<div class="card alert">
-    <div class="section-head"><h2>⚠️ Expiring soon<small>${expiring.length}</small></h2>${more('grocery')}</div>
-    <ul class="list">${expiring.map((g) => `<li class="clickable" data-action="editGrocery" data-id="${g.id}">
-      <div class="grow"><div class="title">${esc(g.name)}${g.quantity ? ` <span class="muted">· ${esc(g.quantity)}</span>` : ''}</div></div>
-      ${expiryBadge(g.expiry)}</li>`).join('')}</ul>
-  </div>` : '';
-
-  const shown = toBuy.slice(0, 8);
-  const groceryCard = `<div class="card">
-    <div class="section-head"><h2>🛒 To buy<small>${toBuy.length}</small></h2>${more('grocery')}</div>
-    ${toBuy.length ? `<ul class="list">${shown.map((g) => `<li>
-        <button class="check" data-action="toggleGrocery" data-id="${g.id}" aria-label="Mark ${esc(g.name)} as bought">✓</button>
-        <span class="g-emoji sm" aria-hidden="true">${groceryKind(g.name).emoji}</span>
-        <div class="grow"><div class="title">${esc(g.name)}${g.quantity ? ` <span class="muted">· ${esc(g.quantity)}</span>` : ''}</div>
-        <div class="meta">Out since ${fmtShort(g.addedDate)}</div></div></li>`).join('')}</ul>
-      ${toBuy.length > shown.length ? `<p class="small muted" style="margin:8px 0 0">and ${toBuy.length - shown.length} more…</p>` : ''}`
-      : '<p class="empty">Nothing to buy. 🎉</p>'}
-  </div>`;
-
-  return `
-    ${expiringCard}${catsCard}${moneyCard}${groceryCard}`;
-}
-
 ACTIONS.openCat = (id) => {
   if ($('#modal').open) $('#modal').close();
   S.tab = 'cats'; store.set('tab', 'cats');
@@ -1992,7 +1945,7 @@ function spendingByDay(expenses, txItem) {
     <ul class="list">${list.map((t) => txItem(t, false)).join('')}</ul></section>`).join('');
 }
 
-// One person's budget period at a glance (used on Home and in the Both tab).
+// One person's budget period at a glance (used in the Both tab).
 function personBalance(p, offset = 0) {
   const { inc, exp, ranges } = periodTotals(p, offset);
   const carry = carriedIn(p, offset);
@@ -2575,6 +2528,320 @@ ACTIONS.openAutoAdd = fromMenu(() => {
 });
 
 // ============================================================
+// Health (private): each person's readings are one Firestore document, health/<their uid>,
+// which the rules let only that person read or write.
+// Shape: { profile: { height (cm), sex: 'Female'|'Male'|'' },
+//          readings: [{ id, kind: weight|glucose|chol|uric, date, time?, kg?, mmol?, fasting?, total?, hdl?, ldl?, umol?, notes }] }
+// Units are the ones Malaysian labs report: mmol/L for glucose and cholesterol, µmol/L for uric acid.
+// ============================================================
+S.health = null;
+S.healthError = null;
+S.hMetric = store.get('hMetric', 'weight');
+let healthUnsub = null;
+
+function startHealthSync(uid) {
+  stopHealthSync();
+  healthUnsub = onSnapshot(doc(fdb, 'health', uid), (snap) => {
+    const d = snap.data();
+    S.healthError = null;
+    if (d) S.health = { profile: d.profile || {}, readings: Array.isArray(d.readings) ? d.readings : [] };
+    else if (!snap.metadata?.fromCache) S.health = { profile: {}, readings: [] };
+    scheduleRender();
+  }, (e) => {
+    S.healthError = e.code === 'permission-denied' ? 'rules' : e.message;
+    scheduleRender();
+  });
+}
+function stopHealthSync() { healthUnsub?.(); healthUnsub = null; S.health = null; S.healthError = null; }
+function saveHealth() {
+  background(setDoc(doc(fdb, 'health', S.uid), { profile: S.health.profile, readings: S.health.readings, updatedAt: new Date().toISOString() }));
+}
+
+// Sex picks the HDL and uric acid ranges: set in "Height & sex", or taken from your household role.
+const healthSex = () => S.health?.profile?.sex || { Wife: 'Female', Husband: 'Male' }[roleOf(S.me)] || '';
+const hReadings = (kind) => (S.health?.readings || []).filter((r) => r.kind === kind)
+  .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+const bmiOf = (kg) => { const h = +S.health?.profile?.height; return h > 0 && kg > 0 ? Math.round((kg / (h / 100) ** 2) * 10) / 10 : null; };
+
+// Reference ranges for adults. Each band runs from the previous band's max up to (not including) its own max.
+// BMI: Malaysian guideline (Asian cut-offs). Glucose: WHO / Malaysian diabetes guideline.
+// Cholesterol: Malaysian dyslipidaemia guideline. Uric acid: typical lab ranges.
+const INF = Infinity;
+const band = (max, text, label, level, short = label) => ({ max, text, label, level, short });
+function hBands(key, sex = healthSex()) {
+  const male = sex !== 'Female';
+  switch (key) {
+    case 'bmi': return [band(18.5, 'Below 18.5', 'Underweight', 'warn'), band(23, '18.5 – 22.9', 'Healthy', 'ok'),
+      band(27.5, '23.0 – 27.4', 'Overweight', 'warn'), band(INF, '27.5 and above', 'Obese', 'danger')];
+    case 'fasting': return [band(3.9, 'Below 3.9', 'Low', 'danger'), band(6.1, '3.9 – 6.0', 'Normal', 'ok'),
+      band(7, '6.1 – 6.9', 'Prediabetes range', 'warn', 'High'), band(INF, '7.0 and above', 'Diabetes range', 'danger', 'Very high')];
+    case 'random': return [band(3.9, 'Below 3.9', 'Low', 'danger'), band(7.8, '3.9 – 7.7', 'Normal', 'ok'),
+      band(11.1, '7.8 – 11.0', 'High', 'warn'), band(INF, '11.1 and above', 'Diabetes range', 'danger', 'Very high')];
+    case 'total': return [band(5.2, 'Below 5.2', 'Desirable', 'ok', 'Good'), band(6.2, '5.2 – 6.1', 'Borderline high', 'warn', 'Borderline'),
+      band(INF, '6.2 and above', 'High', 'danger')];
+    case 'ldl': return [band(2.6, 'Below 2.6', 'Optimal', 'ok', 'Good'), band(3.4, '2.6 – 3.3', 'Near optimal', 'ok', 'OK'),
+      band(4.1, '3.4 – 4.0', 'Borderline high', 'warn', 'Borderline'), band(4.9, '4.1 – 4.8', 'High', 'danger'), band(INF, '4.9 and above', 'Very high', 'danger')];
+    case 'hdl': return male
+      ? [band(1, 'Below 1.0', 'Low', 'warn'), band(1.5, '1.0 – 1.4', 'Normal', 'ok'), band(INF, '1.5 and above', 'Good (protective)', 'ok', 'Good')]
+      : [band(1.2, 'Below 1.2', 'Low', 'warn'), band(1.5, '1.2 – 1.4', 'Normal', 'ok'), band(INF, '1.5 and above', 'Good (protective)', 'ok', 'Good')];
+    case 'uric': return male
+      ? [band(200, 'Below 200', 'Low', 'warn'), band(420.5, '200 – 420', 'Normal', 'ok'), band(INF, 'Above 420', 'High', 'danger')]
+      : [band(140, 'Below 140', 'Low', 'warn'), band(360.5, '140 – 360', 'Normal', 'ok'), band(INF, 'Above 360', 'High', 'danger')];
+    default: return [];
+  }
+}
+const hClass = (key, v) => (v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null : hBands(key).find((b) => +v < b.max));
+const hBadge = (b, short) => (b ? `<span class="badge ${b.level === 'ok' ? 'ok' : b.level}">${b.level === 'ok' ? '✓ ' : '! '}${esc(short ? b.short : b.label)}</span>` : '');
+// The "normal" part of a range, for the shaded band on graphs.
+function hNormal(key) {
+  const bs = hBands(key);
+  let lo = null, hi = null, prev = -INF;
+  for (const b of bs) { if (b.level === 'ok') { if (lo === null) lo = prev; hi = b.max; } prev = b.max; }
+  return [lo === -INF ? null : lo, hi === INF ? null : hi];
+}
+const fmt1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
+const fmtCm = (n) => String(Math.round(n * 10) / 10);
+const fmt2 = (n) => String(Math.round(n * 100) / 100);
+const hFasting = (r) => r.fasting !== false;
+
+// What each section shows. "sub" picks one series where a reading holds several (cholesterol) or ranges differ (glucose).
+const H_METRICS = {
+  weight: { title: 'Weight & BMI', icon: '⚖️', unit: 'kg' },
+  glucose: { title: 'Glucose', icon: '🩸', unit: 'mmol/L', subs: [['fasting', 'Fasting'], ['random', 'Not fasting']] },
+  chol: { title: 'Cholesterol', icon: '🫀', unit: 'mmol/L', subs: [['total', 'Total'], ['hdl', 'HDL'], ['ldl', 'LDL']] },
+  uric: { title: 'Uric acid', icon: '🧪', unit: 'µmol/L' },
+};
+function hSeries(metric, sub) {
+  if (metric === 'weight') return hReadings('weight').map((r) => ({ r, date: r.date, v: +r.kg }));
+  if (metric === 'glucose') return hReadings('glucose').filter((r) => (sub === 'random' ? !hFasting(r) : hFasting(r))).map((r) => ({ r, date: r.date, v: +r.mmol }));
+  if (metric === 'chol') return hReadings('chol').filter((r) => +r[sub] > 0).map((r) => ({ r, date: r.date, v: +r[sub] }));
+  return hReadings('uric').map((r) => ({ r, date: r.date, v: +r.umol }));
+}
+const hSubOf = (metric) => {
+  const subs = H_METRICS[metric].subs;
+  if (!subs) return null;
+  const pick = S[`hSub_${metric}`];
+  if (subs.some(([k]) => k === pick)) return pick;
+  if (metric === 'glucose') { const last = hReadings('glucose').pop(); return last && !hFasting(last) ? 'random' : 'fasting'; }
+  return subs[0][0];
+};
+
+// One series over time, with the normal range shaded. Every point has a tooltip; the list below is the table view.
+function hChart(points, { normal = [null, null], fmt = fmt1, unit = '', bandLabel = 'Normal' } = {}) {
+  if (!points.length) return '';
+  const W = 360, H = 190, P = { l: 42, r: 14, t: 14, b: 26 };
+  const vals = points.map((p) => p.v);
+  let lo = Math.min(...vals, ...(normal[0] !== null ? [normal[0]] : [])), hi = Math.max(...vals, ...(normal[1] !== null ? [normal[1]] : []));
+  if (normal[1] === null && normal[0] !== null) hi = Math.max(hi, normal[0] * 1.35);
+  if (normal[0] === null && normal[1] !== null) lo = Math.min(lo, normal[1] * 0.7);
+  const span = Math.max(hi - lo, Math.abs(hi) * 0.1, 0.5);
+  lo -= span * 0.12; hi += span * 0.12;
+  const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200].find((s) => (hi - lo) / s <= 5) || 500;
+  const t0 = Math.ceil(lo / step) * step;
+  const ticks = []; for (let v = t0; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(2));
+  const first = points[0].date, last = points[points.length - 1].date, days = Math.max(daysBetween(first, last), 1);
+  const x = (d) => (points.length === 1 ? (P.l + W - P.r) / 2 : P.l + (daysBetween(first, d) / days) * (W - P.l - P.r));
+  const y = (v) => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
+  const clampY = (v) => Math.min(H - P.b, Math.max(P.t, y(v)));
+  const bandTop = normal[1] === null ? P.t : clampY(normal[1]), bandBot = normal[0] === null ? H - P.b : clampY(normal[0]);
+  const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  return `<svg class="hchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Readings over time, normal range shaded">
+    ${ticks.map((v) => `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${P.l - 6}" y="${y(v) + 3.5}" text-anchor="end">${+v.toFixed(2)}</text>`).join('')}
+    ${normal[0] !== null || normal[1] !== null ? `<rect class="h-band" x="${P.l}" width="${W - P.l - P.r}" y="${bandTop}" height="${Math.max(0, bandBot - bandTop)}" rx="4"/>
+      <text class="h-band-lab" x="${W - P.r - 6}" y="${bandTop + 13}" text-anchor="end">${esc(bandLabel)}</text>` : ''}
+    <text x="${P.l}" y="${H - 7}">${fmtShort(first)}</text>${points.length > 1 ? `<text x="${W - P.r}" y="${H - 7}" text-anchor="end">${fmtShort(last)}</text>` : ''}
+    ${points.length > 1 ? `<path class="h-line" d="${path}"/>` : ''}
+    ${points.map((p) => `<g><circle class="h-hit" cx="${x(p.date).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="12"/><circle class="h-dot" cx="${x(p.date).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5"/>
+      <title>${fmtDate(p.date)}: ${fmt(p.v)} ${unit}</title></g>`).join('')}
+  </svg>`;
+}
+
+function renderHealth() {
+  if (S.healthError === 'rules') {
+    return `<div class="card"><div class="section-head"><h2>❤️ Health</h2></div>
+      <p>Your private health tracker needs a one-time update to the Firebase rules, so that only you can open it.</p>
+      <p class="small muted">Copy the new rules from <strong>firestore.rules</strong> (with your two usernames) into Firebase console → Firestore Database → Rules → Publish, then reopen the app.</p></div>`;
+  }
+  if (S.healthError) return `<div class="card"><p class="empty">Health couldn't load: ${esc(S.healthError)}</p></div>`;
+  if (!S.health) return '<div class="loading">Loading your health…</div>';
+
+  const height = +S.health.profile.height || 0, sex = healthSex();
+  const lastW = hReadings('weight').pop(), bmi = lastW ? bmiOf(+lastW.kg) : null, bmiBand = hClass('bmi', bmi);
+  const lastG = hReadings('glucose').pop(), gBand = lastG && hClass(hFasting(lastG) ? 'fasting' : 'random', lastG.mmol);
+  const lastC = hReadings('chol').pop();
+  const lastU = hReadings('uric').pop(), uBand = lastU && hClass('uric', lastU.umol);
+  const when = (r) => (r ? fmtShort(r.date) : '');
+  const tile = (m, body) => `<button class="h-tile" data-action="hMetric" data-id="${m}" aria-pressed="${S.hMetric === m}">
+    <span class="h-tile-head"><span aria-hidden="true">${H_METRICS[m].icon}</span>${m === 'weight' ? 'BMI' : H_METRICS[m].title}</span>${body}</button>`;
+  const none = (t) => `<span class="h-none">${t}</span>`;
+  const tiles = `<div class="h-tiles">
+    ${tile('weight', lastW ? (bmi !== null ? `<span class="h-big">${fmt1(bmi)}</span>${hBadge(bmiBand)}${bmiMeter(bmi)}<span class="h-sub">${fmt1(+lastW.kg)} kg · ${fmtCm(height)} cm</span>`
+      : `<span class="h-big">${fmt1(+lastW.kg)}<small>kg</small></span><span class="h-sub">Add your height to see BMI</span>`) : none('Log your weight'))}
+    ${tile('glucose', lastG ? `<span class="h-big">${fmt1(+lastG.mmol)}<small>mmol/L</small></span>${hBadge(gBand, true)}<span class="h-sub">${hFasting(lastG) ? 'Fasting' : 'Not fasting'} · ${when(lastG)}</span>` : none('Log a glucose reading'))}
+    ${tile('chol', lastC ? `<span class="h-chol-mini">${[['total', 'Total'], ['hdl', 'HDL'], ['ldl', 'LDL']].map(([k, l]) => `<span><em>${l}</em><strong>${+lastC[k] > 0 ? fmt2(+lastC[k]) : '—'}</strong>${hBadge(hClass(k, lastC[k]), true)}</span>`).join('')}</span><span class="h-sub">${when(lastC)}</span>` : none('Log a cholesterol test'))}
+    ${tile('uric', lastU ? `<span class="h-big">${Math.round(+lastU.umol)}<small>µmol/L</small></span>${hBadge(uBand, true)}<span class="h-sub">${when(lastU)}</span>` : none('Log a uric acid test'))}
+  </div>`;
+
+  return `<div class="h-private">🔒 Only you can see your health readings.</div>
+    ${tiles}
+    ${healthSection(S.hMetric in H_METRICS ? S.hMetric : 'weight', sex)}
+    <p class="small muted h-disclaimer">Ranges are general guides for adults (Malaysian clinical practice guidelines; uric acid from typical lab ranges). Labs differ slightly, and your doctor may set other targets for you, e.g. a lower LDL if you have heart risks.</p>
+    <div class="fab-space" aria-hidden="true"></div>
+    <button class="fab" data-action="hAddPick" aria-label="Add a health reading">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>`;
+}
+
+// A BMI scale from 15 to 35 with a marker; the badge next to it says the category in words.
+function bmiMeter(bmi) {
+  const lo = 15, hi = 35, pc = (v) => ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * 100;
+  const cuts = [lo, 18.5, 23, 27.5, hi], levels = ['warn', 'ok', 'warn', 'danger'];
+  return `<span class="h-meter" aria-hidden="true">${levels.map((l, i) => `<i class="${l}" style="width:${pc(cuts[i + 1]) - pc(cuts[i])}%"></i>`).join('')}
+    <b style="left:${pc(bmi)}%"></b></span>`;
+}
+
+function healthSection(metric, sex) {
+  const M = H_METRICS[metric], sub = hSubOf(metric);
+  const key = metric === 'weight' ? 'bmi' : metric === 'glucose' ? sub : metric === 'chol' ? sub : 'uric';
+  const pts = hSeries(metric, sub);
+  const height = +S.health.profile.height || 0;
+  const normal = metric === 'weight'
+    ? (height ? hNormal('bmi').map((b) => (b === null ? null : Math.round(b * (height / 100) ** 2 * 10) / 10)) : [null, null])
+    : hNormal(key);
+  const fmt = metric === 'uric' ? (n) => String(Math.round(n)) : metric === 'chol' ? fmt2 : fmt1;
+  const latest = pts[pts.length - 1];
+  const latestBand = latest ? hClass(key, metric === 'weight' ? bmiOf(latest.v) : latest.v) : null;
+  const subSeg = M.subs ? `<div class="chip-filter">${M.subs.map(([k, l]) => `<button class="filter-chip" data-action="hSub" data-id="${metric}:${k}" aria-pressed="${k === sub}">${l}</button>`).join('')}</div>` : '';
+  const sexNote = (key === 'hdl' || key === 'uric') ? `<p class="small muted" style="margin:6px 0 0">${sex ? `Ranges for ${sex === 'Female' ? 'women' : 'men'}.` : 'Ranges for men shown.'} <button class="link" data-action="hProfile">${sex ? 'Change' : 'Set your sex'}</button></p>` : '';
+  const ranges = `<div class="h-ranges"><h3>Reference range · ${metric === 'weight' ? 'BMI' : M.unit}</h3>
+    ${hBands(key).map((b) => `<div class="h-range${b.max === latestBand?.max ? ' now' : ''}"><span class="h-range-text">${b.text}</span>
+      <span class="badge ${b.level}">${esc(b.label)}</span>${b.max === latestBand?.max ? '<span class="h-you">You</span>' : ''}</div>`).join('')}
+    ${metric === 'weight' && height ? `<p class="small muted" style="margin:8px 0 0">At ${fmtCm(height)} cm, a healthy weight is about ${fmt1(normal[0])} – ${fmt1(Math.round((23 * (height / 100) ** 2 - 0.1) * 10) / 10)} kg (the shaded band on the graph).</p>` : ''}
+    ${sexNote}</div>`;
+
+  const rows = (metric === 'chol' ? hReadings('chol') : metric === 'glucose' ? hReadings('glucose') : pts.map((p) => p.r)).slice().reverse();
+  const row = (r) => {
+    let title, badge = '', meta = fmtDate(r.date) + (r.time ? ` · ${r.time}` : '');
+    if (r.kind === 'weight') { const b = bmiOf(+r.kg); title = `${fmt1(+r.kg)} kg`; if (b !== null) { meta += ` · BMI ${fmt1(b)}`; badge = hBadge(hClass('bmi', b)); } }
+    else if (r.kind === 'glucose') { title = `${fmt1(+r.mmol)} mmol/L <span class="h-tag">${hFasting(r) ? 'Fasting' : 'Not fasting'}</span>`; badge = hBadge(hClass(hFasting(r) ? 'fasting' : 'random', r.mmol), true); }
+    else if (r.kind === 'uric') { title = `${Math.round(+r.umol)} µmol/L`; badge = hBadge(hClass('uric', r.umol), true); }
+    else {
+      title = fmtDate(r.date); meta = r.time || '';
+      return `<li class="clickable" data-action="hEdit" data-id="${r.id}"><div class="grow"><div class="title">${title}</div>
+        <div class="h-chol-row">${[['total', 'Total'], ['hdl', 'HDL'], ['ldl', 'LDL']].map(([k, l]) => `<span><em>${l}</em><strong>${+r[k] > 0 ? fmt2(+r[k]) : '—'}</strong>${hBadge(hClass(k, r[k]), true)}</span>`).join('')}</div>
+        ${r.notes ? `<div class="meta">${esc(r.notes)}</div>` : ''}</div></li>`;
+    }
+    return `<li class="clickable" data-action="hEdit" data-id="${r.id}"><div class="grow"><div class="title">${title}</div>
+      <div class="meta">${meta}${r.notes ? ' · ' + esc(r.notes) : ''}</div></div>${badge}</li>`;
+  };
+  const listKey = 'h-' + metric;
+  const empty = { weight: 'No weigh-ins yet. Tap ＋ to log your weight; add your height once to see your BMI.',
+    glucose: 'No glucose readings yet. Tap ＋ and choose whether you were fasting.', chol: 'No cholesterol tests yet. Tap ＋ to add Total, HDL and LDL from your lab report.',
+    uric: 'No uric acid tests yet. Tap ＋ to add one.' }[metric];
+
+  return `<div class="card">
+    <div class="section-head"><h2>${M.icon} ${M.title}</h2><button class="btn primary" data-action="hAdd" data-id="${metric}">＋ Add</button></div>
+    ${subSeg}
+    ${pts.length ? hChart(pts.map((p) => ({ date: p.date, v: p.v })), { normal, fmt, unit: M.unit, bandLabel: metric === 'weight' ? 'Healthy' : 'Normal' }) : ''}
+    ${metric === 'weight' ? `<p class="small muted" style="margin:4px 0 8px">Height: ${height ? `${fmtCm(height)} cm` : 'not set'} · <button class="link" data-action="hProfile">${height ? 'Change height' : 'Add your height'}</button></p>` : ''}
+    ${ranges}
+    ${rows.length ? `<h3 class="h-hist">History</h3><ul class="list">${clipList(listKey, rows).map(row).join('')}</ul>${moreButton(listKey, rows.length)}` : `<p class="empty">${empty}</p>`}
+  </div>`;
+}
+
+ACTIONS.hMetric = (m) => { S.hMetric = m; store.set('hMetric', m); render(); };
+ACTIONS.hSub = (v) => { const [m, k] = v.split(':'); S[`hSub_${m}`] = k; render(); };
+ACTIONS.hAddPick = () => {
+  const modal = $('#modal');
+  modal.innerHTML = `<form method="dialog"><h3 tabindex="-1" autofocus>Add a reading</h3>
+    <div class="h-pick">${Object.entries(H_METRICS).map(([k, m]) => `<button type="button" class="h-pick-btn" data-action="hAdd" data-id="${k}"><span aria-hidden="true">${m.icon}</span>${k === 'weight' ? 'Weight' : m.title}</button>`).join('')}</div>
+    <div class="modal-actions"><button class="btn" value="cancel">Cancel</button></div></form>`;
+  modal.showModal();
+};
+ACTIONS.hAdd = (kind) => { if ($('#modal').open) $('#modal').close(); healthForm(kind, null); };
+ACTIONS.hEdit = (id) => { const r = S.health.readings.find((x) => x.id === id); if (r) healthForm(r.kind, r); };
+ACTIONS.hProfile = () => {
+  const p = S.health.profile;
+  openForm({
+    title: 'Height & sex',
+    fields: [
+      { name: 'height', label: 'Height (cm)', type: 'number', step: '0.1', min: 0, value: p.height || '', placeholder: 'e.g. 158' },
+      { name: 'sex', label: 'Sex (for HDL and uric acid ranges)', type: 'segment', showLabel: true, value: healthSex(), options: [{ value: 'Female', label: 'Female' }, { value: 'Male', label: 'Male' }] },
+    ],
+    onSubmit: (v) => {
+      const h = v.height === '' ? '' : +v.height;
+      if (h !== '' && !(h >= 80 && h <= 250)) throw new Error('Height should be in centimetres, e.g. 158.');
+      S.health.profile = { ...p, height: h, sex: v.sex || '' };
+      saveHealth(); render(); toast('Saved');
+    },
+  });
+};
+
+function healthForm(kind, r) {
+  const t = today(), now = new Date().toTimeString().slice(0, 5);
+  const num = (v, label, lo, hi, hint) => {
+    if (v === '' || v === undefined) return '';
+    const n = +v;
+    if (!Number.isFinite(n) || n < lo || n > hi) throw new Error(`${label} looks wrong${hint ? `: ${hint}` : ''}.`);
+    return n;
+  };
+  const common = [{ name: 'date', label: 'Date', type: 'date', required: true, value: r?.date || t }];
+  const notes = { name: 'notes', label: 'Notes', value: r?.notes || '', placeholder: kind === 'weight' ? 'e.g. morning, after breakfast' : 'e.g. clinic, lab name' };
+  const specs = {
+    weight: {
+      title: r ? 'Edit weight' : 'Log weight',
+      fields: [...common, { name: 'kg', label: 'Weight (kg)', type: 'number', step: '0.1', min: 0, required: true, value: r?.kg ?? '', placeholder: 'e.g. 58.4', focus: !r },
+        { name: 'height', label: 'Height (cm), used for BMI', type: 'number', step: '0.1', min: 0, value: S.health.profile.height || '', placeholder: 'e.g. 158' }, notes],
+      read: (v) => {
+        const kg = num(v.kg, 'Weight', 20, 300, 'use kilograms');
+        const h = num(v.height, 'Height', 80, 250, 'use centimetres, e.g. 158');
+        if (h !== '' && h !== +S.health.profile.height) S.health.profile = { ...S.health.profile, height: h };
+        return { kg };
+      },
+    },
+    glucose: {
+      title: r ? 'Edit glucose' : 'Log glucose',
+      fields: [...common, { name: 'time', label: 'Time', type: 'time', value: r?.time ?? (r ? '' : now) },
+        { name: 'mmol', label: 'Glucose (mmol/L)', type: 'number', step: '0.1', min: 0, required: true, value: r?.mmol ?? '', placeholder: 'e.g. 5.4', focus: !r },
+        { name: 'fasting', label: 'Were you fasting?', type: 'segment', showLabel: true, value: r ? (hFasting(r) ? 'yes' : 'no') : (hReadings('glucose').pop()?.fasting === false ? 'no' : 'yes'),
+          options: [{ value: 'yes', label: 'Fasting (8+ hours)' }, { value: 'no', label: 'Not fasting' }] }, notes],
+      read: (v) => ({ time: v.time || '', fasting: v.fasting !== 'no', mmol: num(v.mmol, 'Glucose', 1, 40, 'if your meter shows mg/dL, divide by 18 (e.g. 99 → 5.5)') }),
+    },
+    chol: {
+      title: r ? 'Edit cholesterol' : 'Log cholesterol',
+      fields: [...common,
+        { name: 'total', label: 'Total cholesterol (mmol/L)', type: 'number', step: '0.01', min: 0, value: r?.total ?? '', placeholder: 'e.g. 5.1', focus: !r },
+        { name: 'hdl', label: 'HDL, "good" (mmol/L)', type: 'number', step: '0.01', min: 0, value: r?.hdl ?? '', placeholder: 'e.g. 1.3' },
+        { name: 'ldl', label: 'LDL, "bad" (mmol/L)', type: 'number', step: '0.01', min: 0, value: r?.ldl ?? '', placeholder: 'e.g. 3.0' }, notes],
+      read: (v) => {
+        const hint = 'if your report shows mg/dL, divide by 38.7 (e.g. 200 → 5.2)';
+        const out = { total: num(v.total, 'Total cholesterol', 1, 20, hint), hdl: num(v.hdl, 'HDL', 0.1, 6, hint), ldl: num(v.ldl, 'LDL', 0.1, 15, hint) };
+        if (out.total === '' && out.hdl === '' && out.ldl === '') throw new Error('Enter at least one of Total, HDL or LDL.');
+        return out;
+      },
+    },
+    uric: {
+      title: r ? 'Edit uric acid' : 'Log uric acid',
+      fields: [...common, { name: 'umol', label: 'Uric acid (µmol/L)', type: 'number', step: '1', min: 0, required: true, value: r?.umol ?? '', placeholder: 'e.g. 350', focus: !r }, notes],
+      read: (v) => ({ umol: num(v.umol, 'Uric acid', 50, 1500, 'if your report shows mg/dL, multiply by 59.5 (e.g. 6 → 357)') }),
+    },
+  };
+  const spec = specs[kind];
+  openForm({
+    title: spec.title,
+    fields: spec.fields,
+    onSubmit: (v) => {
+      const vals = { kind, date: v.date, notes: String(v.notes || '').trim().slice(0, 300), ...spec.read(v) };
+      if (r) Object.assign(r, vals);
+      else S.health.readings.push({ id: bId(), ...vals, createdAt: new Date().toISOString() });
+      S.hMetric = kind; store.set('hMetric', kind);
+      saveHealth(); render(); toast(r ? 'Saved' : 'Added');
+    },
+    onDelete: r ? () => { S.health.readings = S.health.readings.filter((x) => x.id !== r.id); saveHealth(); render(); toast('Deleted'); } : null,
+    deleteLabel: 'Delete reading',
+  });
+}
+
+// ============================================================
 // Budget (ported from Money Diary). Private: each person's budget is one Firestore document,
 // budgets/<their uid>, which the rules let only that person read or write.
 // Shape (same as Money Diary backups): { months: { "2026-11": { income: [{id, source, amount}],
@@ -3002,9 +3269,11 @@ onAuthStateChanged(auth, (user) => {
     $('#app').innerHTML = '<div class="loading">Loading…</div>';
     startSync();
     startBudgetSync(user.uid);
+    startHealthSync(user.uid);
   } else {
     stopSync();
     stopBudgetSync();
+    stopHealthSync();
     S.uid = null;
     S.me = null;
     S.db = null;

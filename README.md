@@ -4,13 +4,31 @@ A shared web app for two people, built on **Firebase**. You each sign in with a 
 
 ## Modules
 
-**Getting around:** tap the pill at the bottom centre (it shows the section you're in, e.g. *☰ Home*). The sections fan out above it as bubbles (🏠 Home · 🐱 Cats · 💸 Spending · 📒 Budget · 🛒 Grocery, each always in the same spot); tap one to go there. Tap ✕ or the dimmed background to close. A red dot on the pill means something in Grocery is expiring soon.
+**Getting around:** tap the pill at the bottom centre (it shows the section you're in, e.g. *☰ Health*). The sections fan out above it as bubbles (❤️ Health · 🐱 Cats · 💸 Spending · 📒 Budget · 🛒 Grocery, each always in the same spot); tap one to go there. Tap ✕ or the dimmed background to close. A red dot on the pill means something in Grocery is expiring soon.
 
-### 🏠 Home
-The first screen: an overview of everything.
-- **🐾 Cats · next up:** the next five cat dates (vet visits, vaccines, deworm, weigh-ins…). Tap one to open that cat.
-- **💸 This budget period:** each person's income, spending and what's left. Tap a person to open their Spending tab.
-- **🛒 To buy:** the shopping list, which you can tick off right there, plus anything **⚠️ expiring soon**.
+### ❤️ Health (private)
+The first screen: your own health tracker. **Only you can see your readings.** Your husband has his own, and neither of you can open the other's (the database rules enforce this, like Budget). Health readings never show up in Recent activity.
+- **Tiles at the top** show your latest **BMI**, **glucose**, **cholesterol** (Total, HDL, LDL) and **uric acid**, each with a status in words (✓ Normal, ! High…). Tap a tile to see that measure's graph, reference range and history.
+- **⚖️ Weight & BMI:** log your weight (kg); add your height (cm) once and the app works out your BMI for every weigh-in. The graph shades the healthy weight for your height.
+- **🩸 Glucose (mmol/L):** choose **Fasting (8+ hours)** or **Not fasting** for each reading; each uses its own range, and the graph shows one kind at a time.
+- **🫀 Cholesterol (mmol/L):** enter Total, HDL and LDL from your lab report (any you have). The graph shows Total, HDL or LDL.
+- **🧪 Uric acid (µmol/L).**
+- **Reference range** under each graph, with your latest reading marked **You**. HDL and uric acid ranges differ for women and men: set yours in **Height & sex** (it defaults from your household role).
+- If you type a number in mg/dL by mistake, the app tells you how to convert it (glucose ÷ 18, cholesterol ÷ 38.7, uric acid × 59.5).
+- Tap any reading in History to edit or delete it. ＋ adds a reading.
+
+| Measure | Normal / healthy | Borderline | High |
+|---|---|---|---|
+| BMI (Asian cut-offs) | 18.5 – 22.9 | 23.0 – 27.4 overweight (< 18.5 underweight) | 27.5+ obese |
+| Glucose, fasting | 3.9 – 6.0 | 6.1 – 6.9 prediabetes range | 7.0+ diabetes range |
+| Glucose, not fasting | 3.9 – 7.7 | 7.8 – 11.0 | 11.1+ diabetes range |
+| Total cholesterol | < 5.2 | 5.2 – 6.1 | 6.2+ |
+| LDL | < 2.6 optimal, 2.6 – 3.3 near optimal | 3.4 – 4.0 | 4.1+ (4.9+ very high) |
+| HDL | women 1.2+, men 1.0+ (1.5+ protective) | — | low below that |
+| Uric acid | women 140 – 360, men 200 – 420 | — | above that |
+
+Ranges are general guides for adults from Malaysian clinical practice guidelines (uric acid from typical lab ranges). Labs differ slightly, and your doctor may set other targets for you.
+- Needs the `health` rule in `firestore.rules`. Paste the updated rules into Firebase once.
 
 **Who changed what:** open any cat record, weight, food entry, date, income or spending to edit it, and the top of the form shows who added it and who last edited it, and when (for example *Last edited by Husband · 5m ago*). The lists themselves stay clean. For grocery items, tap **ⓘ**. **⚙️ → Recent activity** lists recent changes from both of you across all modules.
 
@@ -19,7 +37,7 @@ The ⚙️ button (top right) opens a menu: **Household**, **Currency**, **Recen
 
 **Household**
 - **👨‍👩‍🐈 Household** lists everyone in the home: the two of you, each with a role, and every cat (🐱 Cat). Tap a cat to open it.
-- Each of you sets **your own role** (Wife, Husband, Partner or Other); the app doesn't let you change the other person's. Roles also show next to your names on Home and in Spending.
+- Each of you sets **your own role** (Wife, Husband, Partner or Other); the app doesn't let you change the other person's. Roles also show next to your names in Spending.
 - Each person appears after they've signed in once.
 
 ### 🐱 Cats
@@ -27,7 +45,7 @@ The ⚙️ button (top right) opens a menu: **Household**, **Currency**, **Recen
 - **Profiles** for multiple cats: photo, breed, sex, birthday (age worked out for you), **adopted date**, colour, microchip and notes
 - **🩺 Health** on each profile:
   - **FIV/FeLV** result and test date (a profile field; edit it with **Edit**)
-  - **Vaccination** status: *1st dose done*, *2nd dose done*, then *Fully vaccinated* after **3 doses** (or a yearly booster), worked out from the vaccination entries in Important dates. Before that it shows the next dose date; once fully vaccinated it shows the **yearly booster**, a year after the last shot unless you entered a different next-due date. The booster also appears in Coming up and on Home. You can set the status by hand in **Edit**.
+  - **Vaccination** status: *1st dose done*, *2nd dose done*, then *Fully vaccinated* after **3 doses** (or a yearly booster), worked out from the vaccination entries in Important dates. Before that it shows the next dose date; once fully vaccinated it shows the **yearly booster**, a year after the last shot unless you entered a different next-due date. The booster also appears in Coming up. You can set the status by hand in **Edit**.
   - **Last deworm** and **last deflea**, with next due dates, taken from Important dates (*Deworm + flea* counts for both).
 - **🐾 Overview** (what Cats opens on): a **calendar** of the month at the top, where every day with something scheduled (a next-due date or a planned visit) is highlighted: a dotted green circle for one still to come, filled red if it's overdue. Tap a highlighted day to see what's on; ‹ › changes month. Swipe the calendar left or right (or use ‹ ›) to change month. Below it: Coming up, then the weight section, then a card for each cat with its next due date and current food.
 - **Weight on the Overview:** a compact card per cat, all side by side in one row, with its age in weeks and days with you, latest weight and how long ago, gain per day since the weigh-in before, and a badge: *On track*, *Weigh-in due* (kittens after 7 days, adults after 30) or *Slow gain* (a kitten gaining under 10 g a day). For kittens it also shows the weight to expect today (10–15 g a day since the last weigh-in). **Weight over time** puts every cat on one graph: tap a name to hide or show its line. A dashed line marks today, and a shaded fan from each kitten's last weigh-in shows the healthy range ahead.
@@ -46,7 +64,7 @@ The ⚙️ button (top right) opens a menu: **Household**, **Currency**, **Recen
 - **Pockets** (⚙️ → **Pockets**, or **Edit** on the Pockets card): split your money into pockets such as Meal, Selfcare or Clothes. **Main** is always there and is the default. Each income goes *into* a pocket and each spending comes *from* one; the Pockets card shows what's in, spent and left in each for the current budget period, and tapping a pocket shows only its entries. Renaming a pocket keeps its entries; removing one moves them to Main. Each of you has your own pockets.
 - **Carry-over:** whatever is left in a pocket at the end of a budget period carries into the next one ("Carried over" on the Pockets card and at the top of the Income list; **Left** includes it). Only leftover money carries: an overspent pocket starts the next period at 0. It's worked out from your entries, so editing an old entry updates the periods after it.
 - **Auto-add from Apple Pay** (iPhone, ⚙️ → **Auto-add (Apple Pay)** for the steps): a Shortcuts *Transaction* automation opens `…/Household-Tracker/?spend=<Amount>&at=<Merchant>` whenever you tap your card. The app (signed in, in Safari) adds it to your **Main** pocket for today with a best-guess category from the merchant name, tagged **📲 Apple Pay**. No password is stored in the Shortcut. Only Apple Pay taps can be captured: iOS doesn't let apps read other apps' notifications, so MAE QR / DuitNow payments are still added with ＋.
-- **Budget period** (⚙️ → **Budget period**): each of you picks the day your budget month starts, e.g. the **25th** for 25 Oct – 24 Nov, then 25 Nov – 24 Dec and so on (default: the 1st, a calendar month). Your Spending tab shows your own period's dates (and which Budget month it belongs to) and ‹ › moves a period at a time; **Both** and **Home** count each person in their own period. You can only change your own.
+- **Budget period** (⚙️ → **Budget period**): each of you picks the day your budget month starts, e.g. the **25th** for 25 Oct – 24 Nov, then 25 Nov – 24 Dec and so on (default: the 1st, a calendar month). Your Spending tab shows your own period's dates (and which Budget month it belongs to) and ‹ › moves a period at a time; **Both** counts each person in their own period. You can only change your own.
 - Each person is added to the tabs the first time they sign in. Entries from before this change belong to whoever added them.
 - **Copy last month's income** with one tap; the currency symbol is set in ⚙️ → **Currency**
 
